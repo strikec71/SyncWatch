@@ -1,0 +1,12 @@
+SyncWatch
+
+Regardez des vidéos ensemble : lecture synchronisée pour 10 personnes maximum.
+
+SyncWatch synchronise la lecture vidéo et propose une discussion de salon. Il ne retransmet ni la vidéo ni l’audio que vous regardez.
+
+Créer un salon · Rejoindre le salon · Inviter
+Discussion · Mode de visionnage · Participants
+
+Le relais transmet ces informations aux autres participants du même salon. Le relais par défaut fonctionne sur Cloudflare Workers. Vous pouvez aussi choisir un autre relais de confiance dans les Paramètres ou en autoriser un à partir d’une invitation. Le relais peut lire les messages du salon ; ils ne sont pas chiffrés de bout en bout.
+
+SyncWatch ne comporte ni système de comptes, ni publicité, ni analyse d’utilisation, ni scripts de suivi. Il ne vend pas vos données. Choisissez un nom affiché et des messages que vous acceptez de partager avec toutes les personnes de votre salon.

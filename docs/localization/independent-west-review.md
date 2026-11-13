@@ -1,0 +1,23 @@
+# Independent western locale review
+
+Reviewed November 14, 2026 against the 136-key English source. Files reviewed read-only: `es.json`, `pt-BR.json`, `de.json`, `fr.json`, `it.json`, `pl.json`. The reviewer did not author these six locales. This is a second AI review, not review by a human native speaker, legal adviser, or a translation service.
+
+No release-blocking translation errors were found. Each locale preserves all 136 keys and exact placeholders; all values are nonempty strings. Mechanical checks passed for numeric restrictions, ASCII room-letter ranges, protocol/API literals, shortcut names and manifest-description length.
+
+| Locale | Consent and privacy review | Controls and restrictions |
+| --- | --- | --- |
+| es | `Autoriza` consistently requires approval. Relay readability and `no están cifrados de extremo a extremo` explicitly match the source. Local settings, temporary chat retention, clearing on manual exit, relay memory and absence of content logging remain distinct. | Room/host/playback controls are clear; room errors specify A–Z/a–z and 1–20 characters. Chat 200, tolerance 0.1–10, room size 10 and idle 6 hours preserved. |
+| pt-BR | `Autorize` and `Autorizar e salvar` consistently preserve consent. Explicit `não são criptografadas de ponta a ponta` and server readability are accurate. All storage/deletion and no-analytics/no-sale statements retain their meaning. | Natural Brazilian controls; `player` is a normal interface loanword here. All numerical and ASCII restrictions match. |
+| de | `freigeben` consistently means approving the relay. Explicit `nicht Ende-zu-Ende-verschlüsselt` is correct. `Arbeitsspeicher`, device storage and absent content logging preserve the relevant distinctions. | Control grants/requests/revocation and unavailable-player-option handling are clear. Restrictions match; no umlauts are implied in room codes. |
+| fr | `Autorisez` consistently requests approval; relay readability and `ne sont pas chiffrés de bout en bout` are explicit. Current-site-only navigation, temporary memory and manual-departure clearing are correct. | Consistent `salon`, `hôte`, `lecture`, and `Demander le contrôle`. Numeric and ASCII restrictions match. |
+| it | `Autorizza` consistently preserves approval. `non sono crittografati end-to-end` and the relay's ability to read messages are explicit. No widening of storage, tracking or security promises was found. | Playback control terms and preservation of unavailable selections are clear. `Host`/`relay` are understandable technical loanwords. All restrictions match. |
+| pl | `Zatwierdź` consistently preserves approval; relay readability and `nie są one szyfrowane metodą end-to-end` are explicit. Device storage and temporary extension memory are distinguished from the relay's nonpersistent membership state. | Control requests/revocation are clear. Present-tense event notices avoid assuming participant gender. All restrictions match. |
+
+The English source's private-chat label remains translated as private chat, while both settings and policy explicitly state relay readability and the absence of end-to-end encryption. No locale converts that label into a claim of encryption or one-to-one messaging.
+
+Optional copy refinements, not security or release blockers:
+
+- `pl.privacySitePermission`: `wykrywanie i sterowanie filmami` is understandable but shares incompatible grammatical complements. Prefer `wykrywanie filmów i sterowanie nimi` in the existing sentence. The sentence could begin `Dostęp do witryn umożliwia wykrywanie filmów i sterowanie nimi, odczyt adresu URL bieżącej strony oraz synchronizowanie wyborów w obsługiwanych odtwarzaczach.` Keep its second sentence unchanged.
+- `fr.participantNext` / `fr.participantFollow`, `it.participantNext` / `it.participantFollow`, and `de.participantNext` / `de.participantFollow` describe proceeding “with” a participant rather than explicitly “following” them. The destination and activity are correct, so the existing messages are usable; explicit following language would make the cause clearer. For example French `Passage à la page suivante en suivant {name}…` / `Ouverture de la vidéo du salon en suivant {name}`; Italian `Passaggio alla pagina successiva seguendo {name}…` / `Apertura del video della stanza seguendo {name}`; German `Weiter zur nächsten Seite, {name} folgend…` / `Weiter zum Video des Raums, {name} folgend`. These are suggestions for the integrating agent, not edits made in this review.
+
+Description lengths (Unicode code points): es 81, pt-BR 70, de 76, fr 78, it 80, pl 77. All remain below 132. Layout, truncation, screen-reader output and actual server behavior were outside this read-only language review.

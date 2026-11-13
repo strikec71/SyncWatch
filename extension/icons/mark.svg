@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <title>SyncWatch</title>
+  <rect width="128" height="128" rx="28" fill="#080b10"/>
+  <g transform="translate(10 10) scale(4.5)" fill="none" stroke="#ffffff" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 5h7l5 7-5 7H4l5-7-5-7Z"/>
+    <path d="m16 5 5 7-5 7"/>
+  </g>
+</svg>

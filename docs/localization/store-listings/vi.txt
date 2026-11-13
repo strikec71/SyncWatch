@@ -1,0 +1,12 @@
+SyncWatch
+
+Cùng xem video: đồng bộ phát cho tối đa 10 người.
+
+SyncWatch đồng bộ phát video và cung cấp tính năng trò chuyện trong phòng. Tiện ích không phát trực tuyến video hoặc âm thanh bạn đang xem.
+
+Tạo phòng · Tham gia phòng · Mời
+Trò chuyện · Chế độ xem · Người tham gia
+
+Máy chủ chuyển tiếp gửi thông tin này cho những người khác trong cùng phòng. Máy chủ chuyển tiếp mặc định chạy trên Cloudflare Workers. Bạn cũng có thể chọn máy chủ chuyển tiếp đáng tin cậy khác trong Cài đặt hoặc phê duyệt máy chủ từ lời mời. Máy chủ chuyển tiếp có thể đọc tin nhắn trong phòng; tin nhắn không được mã hóa đầu cuối.
+
+SyncWatch không có hệ thống tài khoản, quảng cáo, phân tích hay mã theo dõi. SyncWatch không bán dữ liệu của bạn. Hãy chọn tên hiển thị và nội dung trò chuyện mà bạn sẵn sàng chia sẻ với mọi người trong phòng.

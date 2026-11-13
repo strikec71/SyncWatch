@@ -1,0 +1,11 @@
+{
+  "extensionName": {
+    "message": "SyncWatch"
+  },
+  "extensionDescription": {
+    "message": "みんなで動画を視聴：最大10人で再生を同期できます。"
+  },
+  "actionTitle": {
+    "message": "SyncWatch — パネルを表示／非表示"
+  }
+}

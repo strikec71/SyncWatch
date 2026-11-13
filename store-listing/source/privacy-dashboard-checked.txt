@@ -1,0 +1,17 @@
+											84 область ввода текста (settable) Описание цели*, Value: Synchronize online video playback and room chat for up to 10 participants, each using their own access to the original video site. Video and audio stay on the original site.
+											99 область ввода текста (settable) Обоснование (storage)*, Value: storage.local saves the selected relay and relay approvals, display name, room code, interface language and playback preferences on the device. storage.session restores tab connection intentions after service-worker suspension. Recent chat and drafts stay in temporary background-session memory. Room data are shared with the selected relay and room participants; video and audio are not uploaded.
+											104 область ввода текста (settable) Обоснование (alarms)*, Value: alarms schedules WebSocket keepalive and reconnection attempts for active room sessions, and checks for stale room connections. It allows the background service worker to maintain synchronized viewing across suspension and resume. No friend-presence service is used.
+												110 область ввода текста (settable) Обоснование (Разрешение на доступ к хостам)*, Value: Find and control compatible HTML video players on user-chosen viewing pages, including embedded cross-origin player frames; player domains vary by site. Content scripts display room controls and synchronize playback, a filtered video-page URL and supported episode/audio selections with the chosen relay and room participants. Shared navigation stays within the viewing site. Private chat uses extension-origin frames. Video/audio streams, cookies, passwords and general page contents are not uploaded. Executable code is bundled with the extension.
+											125 флажок Информация, позволяющая идентифицировать личность, Value: 1
+											129 флажок Медицинская информация, Value: 0
+											133 флажок Финансовые и платежные данные, Value: 0
+											137 флажок Данные для аутентификации, Value: 1
+											141 флажок Личная коммуникация, Value: 1
+											145 флажок Данные о местоположении, Value: 0
+											149 флажок История веб-поиска, Value: 1
+											153 флажок Действия пользователей, Value: 1
+											157 флажок Содержимое сайтов, Value: 1
+											163 флажок Я не продаю и не передаю пользовательские данные, за исключением разрешенных ситуаций, Value: 1
+											168 флажок Value: 1, Я не использую и не передаю пользовательские данные в целях, не связанных с работой или улучшением основных функций продукта
+											171 флажок Value: 1, Я не использую и не передаю пользовательские данные для определения платежеспособности или в целях кредитования
+											186 текстовое поле (settable) URL политики конфиденциальности*, Value: https://syncwatch-signal.strikec71.workers.dev/privacy?lang=en

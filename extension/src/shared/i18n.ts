@@ -1,70 +1,57 @@
-import { ENGLISH } from './translations';
-
-export type Language = 'en' | 'ru';
-export type LanguagePreference = Language | 'system';
-const listeners = new Set<() => void>();
-export function normalizeLanguage(value: unknown): LanguagePreference {
-  return value === 'en' || value === 'ru' ? value : 'system';
-}
-export function resolveLanguage(value: unknown, browserLanguage = typeof navigator === 'undefined' ? 'en' : navigator.language): Language {
-  const preference = normalizeLanguage(value);
-  return preference === 'system' ? (/^ru(?:-|$)/i.test(browserLanguage) ? 'ru' : 'en') : preference;
-}
-let language: Language = resolveLanguage('system');
+import { DICTIONARIES } from './locale-data';
+import type { TranslationKey } from './locale-data';
+import { normalizeLanguage } from './languages';
+import type { Language } from './languages';
+export { LANGUAGES, isLanguage, normalizeLanguage, languageDirection } from './languages';
+export type { Language } from './languages';
+let language: Language = 'en';
+export function isolateText(value: string): string { return `\u2068${value}\u2069`; }
 export function getLanguage(): Language { return language; }
-export function setLanguage(preference: unknown): void {
-  const next = resolveLanguage(preference);
-  if (next === language) return;
-  language = next;
-  for (const listener of [...listeners]) listener();
+export function setLanguage(value: Language): void { language = normalizeLanguage(value); }
+/** Explicit locale keeps background tasks and concurrent Worker requests independent. */
+export function translate(locale: Language, key: string, vars: Record<string, string | number> = {}): string {
+  const dictionaries = DICTIONARIES[normalizeLanguage(locale)] as Record<string, string>;
+  const english = DICTIONARIES.en as Record<string, string>;
+  const alias = Object.hasOwn(ERROR_KEYS, key) ? ERROR_KEYS[key] : key;
+  const value = Object.hasOwn(dictionaries, alias) ? dictionaries[alias] : Object.hasOwn(english, alias) ? english[alias] : key;
+  // Isolate participant-provided values so RTL names cannot reorder surrounding UI.
+  return value.replace(/\{(\w+)\}/g, (_, name: string) => isolateText(String(name === 'name' && !vars[name] ? translate(locale, 'participant') : vars[name] ?? '')));
 }
-export function onLanguageChange(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
+const ERROR_KEYS: Record<string, string> = { RELAY_NOT_APPROVED:'relayNotApproved', INVALID_MESSAGE:'error', UNAUTHORIZED:'error', SETTINGS_FAILED:'error', PRIVATE_CHAT_CAPACITY:'error' };
+export function t(key: string, vars: Record<string, string | number> = {}): string { return translate(language, key, vars); }
 
-/** Only application-owned catalog keys are translated; interpolated user data stays verbatim. */
-export function tr(key: string | TemplateStringsArray, ...values: unknown[]): string {
-  const source = typeof key === 'string' ? key : key.reduce((text, part, index) => text + (index ? `{${index - 1}}` : '') + part, '');
-  const message = language === 'en' ? ENGLISH[source] ?? source : source;
-  return message.replace(/\{(\d+)\}/g, (placeholder, index: string) => Number(index) < values.length ? String(values[Number(index)]) : placeholder);
-}
-
-/** Relocalize a previously stored application error, leaving unknown server text intact. */
-export function localizeError(message: string): string {
-  if (message.startsWith('Error: ')) return 'Error: ' + localizeError(message.slice(7));
-  if (ENGLISH[message]) return tr(message);
-  for (const [source, english] of Object.entries(ENGLISH)) {
-    if (message === english) return tr(source);
-    if (source.endsWith(': ')) {
-      if (message.startsWith(source)) return tr(source) + message.slice(source.length);
-      if (message.startsWith(english)) return tr(source) + message.slice(english.length);
-    }
+/** Translate legacy runtime notices at the UI boundary; user messages are never translated. */
+export function translateNotice(text: string): string {
+  if (Object.hasOwn(DICTIONARIES.en, text) || Object.hasOwn(ERROR_KEYS, text)) return t(text);
+  const exact: Record<string, TranslationKey> = {
+    'Соединение потеряно — переподключаюсь…': 'connectionLost',
+    'Соединение зависло — переподключаюсь…': 'interrupted',
+    'Не задан адрес сервера': 'serverRequired', 'Не задан код комнаты': 'codeRequired',
+    'У вас реклама — партнёр ждёт': 'ownAd', 'Ваша реклама закончилась': 'ownAdEnded',
+    'Реклама у партнёра закончилась': 'adEnded',
+    'Автовоспроизведение заблокировано — кликните по странице или нажмите ▶': 'playbackPermission',
+    'Управляет хост — плеер выровнен по комнате. Право можно получить кнопкой «Запросить управление»': 'hostControls',
+    'Не удалось переключить серию/озвучку за партнёром — такой опции нет в вашем плеере, остаёмся на текущей': 'selectionUnavailable',
+    'Простой дольше 6 ч — соединение приостановлено, продолжится при просмотре': 'idleSuspended',
+    'Перешли на страницу комнаты': 'followingRoom',
+  };
+  if (Object.hasOwn(exact, text)) return t(exact[text]);
+  const rules: Array<[RegExp, TranslationKey, string[]]> = [
+    [/^Подключено к комнате «(.+)»$/s, 'joinedRoom', ['room']],
+    [/^(.*) подключился\(-ась\)$/s, 'participantJoined', ['name']],
+    [/^(.*) отключился\(-ась\)$/s, 'participantLeft', ['name']],
+    [/^(.*) продолжил\(а\) воспроизведение$/s, 'participantResumed', ['name']],
+    [/^(.*) поставил\(а\) на паузу$/s, 'paused', ['name']],
+    [/^(.*) перемотал\(а\) на (.+)$/s, 'participantSeek', ['name','time']],
+    [/^(.*) изменил\(а\) скорость (.+)$/s, 'participantRate', ['name','rate']],
+    [/^(.*) смотрит рекламу — ждём$/s, 'participantAd', ['name']],
+    [/^(.*) переключил\(а\) страницу — переходим…$/s, 'participantNext', ['name']],
+    [/^(.*) переключил\(а\) серию\/озвучку — синхронизируем$/s, 'participantSelection', ['name']],
+    [/^Перешли на страницу комнаты вслед за (.*)$/s, 'participantFollow', ['name']],
+  ];
+  for (const [pattern, key, names] of rules) {
+    const match = text.match(pattern);
+    if (match) return t(key, Object.fromEntries(names.map((name,index) => [name,match[index+1]])));
   }
-  return message;
-}
-
-/** Bind only the trusted initial template, before any names/messages are inserted.
- * No observer, document scan, innerHTML translation or user-content substitution. */
-export function bindTemplateLanguage(root: ShadowRoot): () => void {
-  const bindings: Array<() => void> = [];
-  const translateText = (source: string): string => source.replace(/^(\s*)([\s\S]*?)(\s*)$/, (_all, before: string, text: string, after: string) => before + tr(text) + after);
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const text = node as Text, source = text.data;
-    if (text.parentElement?.tagName === 'STYLE') {
-      // The one visible CSS empty-state string is also a catalog entry.
-      const empty = 'Здесь начинается ваш разговор. Подключитесь к комнате, чтобы написать друзьям.';
-      if (source.includes(empty)) bindings.push(() => { text.data = source.replace(empty, tr(empty)); });
-    } else if (ENGLISH[source.trim()]) bindings.push(() => { text.data = translateText(source); });
-  }
-  for (const element of root.querySelectorAll<HTMLElement>('*')) {
-    for (const attribute of ['title', 'aria-label', 'placeholder']) {
-      const source = element.getAttribute(attribute);
-      if (source && ENGLISH[source]) bindings.push(() => element.setAttribute(attribute, tr(source)));
-    }
-  }
-  const update = () => { root.host.setAttribute('lang', language); for (const bind of bindings) bind(); };
-  update();
-  return onLanguageChange(update);
+  return text;
 }

@@ -1,0 +1,28 @@
+Videoları birlikte izleyin: 10 kişiye kadar senkronize oynatma.
+
+Oynatma, duraklatma, videoda atlama ve oynatma hızını eşitleyin. Solo modunda odadan veya sohbetten ayrılmadan bağımsız izleyebilir, ardından eşitlemeye dönebilirsiniz.
+
+Normal modda oda kontrolleri, katılımcılar ve sohbet tek paneldedir. Tam ekranda paneller videonun kenarlarına yerleşir. Gelen mesajlar altyazı alanının üzerinde yalnızca metin olarak görünüp zamanla kaybolabilir.
+
+Başlangıç
+1. Her katılımcının tarayıcısına uzantıyı kurun ve herkesin erişebildiği aynı videoyu açın.
+2. Oda oluştur seçeneğini, ardından davet seçeneğini kullanın. Oda oluşturulduğunda otomatik bağlanırsınız.
+3. Daveti ikinci tarayıcıda açın ve Ayarlar’dan aktarma sunucusunu onaylayın. Varsayılan sunucu dahildir; SyncWatch hesabı veya kendi sunucunuzu kurmanız gerekmez.
+
+Uyumlu HTML video oynatıcılarıyla çalışır. Her katılımcının, gerekiyorsa abonelik dahil, videoya kendi erişimi olmalıdır. SyncWatch video sağlamaz, erişim kısıtlamalarını aşmaz ve tüm sitelerde çalışmayı garanti etmez. Otomatik oynatma engellenirse Oynat’a basın.
+
+Odanıza gönderilen veriler
+• Oda kodu ve seçtiğiniz görünen ad.
+• Oynatma komutları, oynatma konumu, hız ve arabelleğe alma veya reklam durumu.
+• Desteklendiğinde video sayfasının URL adresi ve seçili bölüm veya ses parçası.
+• En fazla 200 karakter içeren sohbet mesajları.
+• Her bağlantı için atanan geçici bir bağlantı kimliği.
+
+Aktarım sunucusu bu bilgileri aynı odadaki diğer katılımcılara iletir. Varsayılan aktarım sunucusu Cloudflare Workers üzerinde çalışır. Ayarlar bölümünden güvendiğiniz başka bir aktarım sunucusu seçebilir veya bir davetteki sunucuya izin verebilirsiniz. Aktarım sunucusu oda mesajlarını okuyabilir; mesajlar uçtan uca şifrelenmez.
+
+SyncWatch hesap sistemi, reklam, analiz veya izleme betikleri içermez. Verilerinizi satmaz. Odanızdaki herkesle paylaşmakta sakınca görmediğiniz bir görünen ad ve sohbet içeriği seçin.
+
+Gizlilik politikası: https://syncwatch-signal.strikec71.workers.dev/privacy?lang=tr
+
+https://github.com/strikec71/SyncWatch
+https://github.com/strikec71/SyncWatch/issues

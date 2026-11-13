@@ -1,0 +1,57 @@
+# Changelog
+
+## 0.12.0 — release preparation, 14 November 2026
+
+This entry describes the current source and prepared packages. It does not announce store approval or Firefox signing. The HUD redesign began in 0.11.0 and is included here with its subsequent fixes and security work.
+
+### Interface and room flow
+
+- Replace the previous Glass Lounge interface with a dark HUD and a shared fullscreen display layer.
+- Keep controls, participants and chat together in normal viewing; distribute them into independent fullscreen panels.
+- Keep windowed panels visible after inactivity. Fullscreen panels sleep independently; incoming messages wake chat only.
+- Add timed toasts with a shrinking lifetime indicator, text-only incoming captions and a visible animated pause status.
+- Generate five-character room codes and connect immediately when creating a room. Validate custom codes consistently at every boundary, with a twenty-character limit.
+- Group room actions and enable invitations after connection; retain per-tab relay identity.
+- Remove quick messages, friends/presence, appearance themes and the old minimized launcher.
+- Update the extension mark, toolbar icons and store icon.
+
+### Chat and playback
+
+- Move chat to an independent surface with temporary history and a 200-character message limit.
+- Support fullscreen Enter-to-compose, Enter-to-send, empty/whitespace Enter-to-close and Escape-to-close.
+- Isolate typing from player shortcuts and respect IME composition.
+- Show at most three incoming captions with reading time based on message length.
+- Replace blanket media-event suppression with expected remote-event matching, including rapid pause/resume regression coverage.
+- Cover connection cancellation, stale callbacks, reconnects, fullscreen iframe ownership and native-video fullscreen transitions.
+
+### Languages and initial setup
+
+- Include 19 interface languages across HUD, chat, settings, native metadata and public utility pages.
+- Start in English; expose a persistent language selector. Support Arabic RTL and distinct Simplified/Traditional Chinese.
+- Include the official WSS relay for fresh installations and migration from empty settings; preserve existing custom addresses.
+
+### Security
+
+- Isolate chat input, history and captions in capability-gated extension-origin frames.
+- Reject synthetic HUD actions; keep the HUD shadow root closed.
+- Require extension-owned Settings approval for new relays; restrict remote relays to public WSS endpoints and allow loopback WS for development.
+- Validate runtime and wire messages, bind JOIN to the routed room, filter shared URLs and restrict automatic navigation to the approved viewing origin.
+- Enforce frame-size, message-rate, JOIN-deadline and stale-socket limits; fail closed on cleanup-scheduling failures.
+- Add security headers and hashed CSP for invitation and privacy pages; update development dependencies.
+- Retire the former Presence Durable Object with migration v3.
+
+Room codes remain the sole admission secret. Relay-visible plaintext, broad host permissions and infrastructure-level controls remain documented limitations.
+
+### Documentation and store assets
+
+- Rewrite setup, self-hosting, publishing, product scope and development guidance around current behavior.
+- Preserve previous release history and active workflows; save updated CI templates separately because the current push authorization lacks workflow-edit scope.
+- Add architecture, security evidence, localization review and explicit release status.
+- Prepare descriptions for 19 locales and upload two localized screenshots per language, two global fallback screenshots and the new icon to the existing Chrome draft.
+- Update and verify store privacy purpose and permission justifications. Keep optional promotional upload and reviewer-instruction replacement explicitly pending.
+
+### Validation
+
+424 extension tests and 108 Worker tests pass, with TypeScript checks in both packages. Additional real-DOM and installed-Chrome smoke harnesses cover fullscreen, input isolation, relay approval and all 19 locales. Firefox is built but has not been installed or signed in this pass.
+
+Earlier 0.8.0–0.10.0 releases are retained in repository history and the historical release documents.

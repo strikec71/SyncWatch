@@ -1,7 +1,12 @@
-// Упаковка обновления Chrome Web Store: manifest.json находится в корне ZIP.
+// Упаковка store-ready артефактов из dist/chrome и dist/firefox (Фаза C).
+// Запуск: `npm run package` (сначала прогоняет build, затем этот скрипт).
+// Итог в dist/packages/ (dist/ в .gitignore — артефакты не коммитятся):
+//   syncwatch-chrome-<v>.zip   → загрузка в Chrome Web Store (unlisted)
+//   syncwatch-firefox-<v>.zip  → загрузка в Firefox AMO (self-distribution → подписанный .xpi)
+// zip запускается с cwd=dist/<target>, чтобы manifest.json лежал в КОРНЕ архива (требование сторов).
+
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { readFile, writeFile, mkdir, rm, access, readdir, utimes, chmod } from 'node:fs/promises';
+import { readFile, mkdir, rm, access } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 
@@ -20,48 +25,29 @@ async function zipTarget(target, version) {
   }
   const outZip = join(outDir, `syncwatch-${target}-${version}.zip`);
   await rm(outZip, { force: true });
-  // Fixed order, permissions and ZIP timestamps make the reviewed package reproducible.
-  const files = [];
-  async function collect(dir, prefix = '') {
-    for (const entry of await readdir(dir, { withFileTypes: true })) {
-      const path = prefix + entry.name;
-      if (entry.isDirectory()) await collect(join(dir, entry.name), path + '/');
-      else if (entry.isFile()) files.push(path);
-      else throw new Error(`Unexpected build entry: ${path}`);
-    }
-  }
-  await collect(srcDir); files.sort();
-  const epoch = new Date('1980-01-01T00:00:00Z');
-  for (const path of files) { await chmod(join(srcDir, path), 0o644); await utimes(join(srcDir, path), epoch, epoch); }
-  execFileSync('zip', ['-X', outZip, ...files], { cwd: srcDir, stdio: 'inherit', env: { ...process.env, TZ: 'UTC' } });
+  // -r рекурсивно, -X без macOS-метаданных, '.' — содержимое cwd (manifest в корне архива).
+  execFileSync('zip', ['-r', '-X', outZip, '.'], { cwd: srcDir, stdio: 'inherit' });
   return outZip;
 }
 
 async function main() {
   const manifest = JSON.parse(await readFile(join(extRoot, 'manifest.json'), 'utf8'));
   const version = manifest.version;
-  const pkg = JSON.parse(await readFile(join(extRoot, 'package.json'), 'utf8'));
-  if (pkg.version !== version) throw new Error('Версии package.json и Chrome manifest должны совпадать');
   if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version)) {
     throw new Error(`Некорректная версия в manifest.json: ${JSON.stringify(version)}`);
   }
 
-  await rm(outDir, { recursive: true, force: true });
   await mkdir(outDir, { recursive: true });
   const chromeZip = await zipTarget('chrome', version);
-  const digest = createHash('sha256').update(await readFile(chromeZip)).digest('hex');
-  await writeFile(join(outDir, 'SHA256SUMS'), `${digest}  syncwatch-chrome-${version}.zip\n`);
+  const firefoxZip = await zipTarget('firefox', version);
 
   console.log(`\n✅ Упаковано v${version}:`);
   console.log(`   Chrome  → ${chromeZip}`);
-  const config = JSON.parse(await readFile(join(distDir, 'chrome/release-config.json'), 'utf8'));
-  if (config.serverUrl) {
-    console.log(`   Сервер по умолчанию → ${config.serverUrl}`);
-    console.log('\nДля магазина используйте пакет из успешного Release SyncWatch (см. docs/releases/DEPLOYMENT.md).');
-  } else {
-    console.log('\nСборка для разработки: сервер по умолчанию не задан.');
-    console.log('Магазинный пакет с проверенным сервером создаёт workflow Release SyncWatch.');
-  }
+  console.log(`   Firefox → ${firefoxZip}`);
+  console.log('\nДальше (см. PUBLISHING.md):');
+  console.log('  • Chrome: загрузи chrome-zip в CWS Developer Dashboard (видимость Unlisted).');
+  console.log('  • Firefox: загрузи firefox-zip в AMO (self-distribution) → получишь подписанный .xpi.');
+  console.log(`  • Переименуй подписанный .xpi в syncwatch-firefox-${version}.xpi и приложи к GitHub-релизу v${version}.`);
 }
 
 main().catch((err) => {

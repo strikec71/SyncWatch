@@ -1,0 +1,11 @@
+{
+  "extensionName": {
+    "message": "SyncWatch"
+  },
+  "extensionDescription": {
+    "message": "함께 동영상 시청: 최대 10명까지 재생을 동기화합니다."
+  },
+  "actionTitle": {
+    "message": "SyncWatch — 패널 표시/숨기기"
+  }
+}

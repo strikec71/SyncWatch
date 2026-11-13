@@ -1,0 +1,12 @@
+SyncWatch
+
+Gemeinsam Videos ansehen: synchronisierte Wiedergabe für bis zu 10 Personen.
+
+SyncWatch synchronisiert die Videowiedergabe und bietet einen Raumchat. Die Video- und Audioinhalte, die du ansiehst, werden dabei nicht übertragen.
+
+Raum erstellen · Raum beitreten · Einladen
+Chat · Wiedergabemodus · Teilnehmende
+
+Der Relay-Server leitet diese Informationen an andere Teilnehmende im selben Raum weiter. Der Standard-Relay-Server läuft auf Cloudflare Workers. Du kannst in den Einstellungen auch einen anderen vertrauenswürdigen Relay-Server auswählen oder einen aus einer Einladung freigeben. Der Relay-Server kann die Nachrichten im Raum lesen; sie sind nicht Ende-zu-Ende-verschlüsselt.
+
+SyncWatch hat kein Kontensystem, keine Werbung, keine Nutzungsanalyse und keine Tracking-Skripte. Deine Daten werden nicht verkauft. Wähle einen Anzeigenamen und Chatnachrichten, die du mit allen in deinem Raum teilen möchtest.

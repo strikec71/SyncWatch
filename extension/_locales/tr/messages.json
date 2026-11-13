@@ -1,0 +1,11 @@
+{
+  "extensionName": {
+    "message": "SyncWatch"
+  },
+  "extensionDescription": {
+    "message": "Videoları birlikte izleyin: 10 kişiye kadar senkronize oynatma."
+  },
+  "actionTitle": {
+    "message": "SyncWatch — paneli göster/gizle"
+  }
+}

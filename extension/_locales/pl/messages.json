@@ -1,0 +1,11 @@
+{
+  "extensionName": {
+    "message": "SyncWatch"
+  },
+  "extensionDescription": {
+    "message": "Oglądajcie filmy razem: zsynchronizowane odtwarzanie dla maksymalnie 10 osób."
+  },
+  "actionTitle": {
+    "message": "SyncWatch — pokaż/ukryj panel"
+  }
+}

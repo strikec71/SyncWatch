@@ -1,0 +1,28 @@
+Tonton video bersama: sinkronisasi pemutaran untuk hingga 10 orang.
+
+Sinkronkan pemutaran, jeda, pencarian posisi, dan kecepatan video. Mode solo memungkinkan Anda menonton sendiri lalu kembali sinkron tanpa meninggalkan ruang atau chat.
+
+Dalam mode biasa, kontrol ruang, peserta, dan chat berada dalam satu panel. Dalam layar penuh, panel ditempatkan di tepi video. Pesan masuk juga dapat tampil sebagai teks yang memudar di atas area subtitel.
+
+Cara memulai
+1. Pasang ekstensi di browser setiap peserta dan buka video yang sama yang dapat diakses semua peserta.
+2. Buat ruang, lalu kirim undangan. Membuat ruang akan langsung menghubungkan Anda.
+3. Buka undangan di browser kedua dan setujui server relai di Setelan. Server bawaan sudah tersedia; tidak perlu akun SyncWatch atau menyiapkan server sendiri.
+
+Berfungsi dengan pemutar video HTML yang kompatibel. Setiap peserta memerlukan akses sendiri ke video, termasuk langganan jika diwajibkan. SyncWatch tidak menyediakan video, melewati pembatasan akses, atau menjamin dukungan untuk semua situs. Jika putar otomatis diblokir, tekan Putar.
+
+Data yang dikirim ke ruang Anda
+• Kode ruang dan nama tampilan pilihan Anda.
+• Perintah pemutaran, posisi, kecepatan, serta status buffering atau iklan.
+• URL halaman video dan episode atau trek audio yang dipilih, jika didukung.
+• Pesan chat hingga 200 karakter.
+• Pengenal koneksi sementara yang ditetapkan untuk setiap koneksi.
+
+Relai mengirim informasi ini kepada peserta lain di ruang yang sama. Relai bawaan berjalan di Cloudflare Workers. Anda juga dapat memilih relai tepercaya lain di Setelan atau menyetujui relai dari undangan. Relai dapat membaca pesan ruang; pesan tidak dienkripsi secara end-to-end.
+
+SyncWatch tidak memiliki sistem akun, iklan, analitik, atau skrip pelacakan. SyncWatch tidak menjual data Anda. Pilih nama tampilan dan isi chat yang bersedia Anda bagikan kepada semua orang di ruang Anda.
+
+Kebijakan privasi: https://syncwatch-signal.strikec71.workers.dev/privacy?lang=id
+
+https://github.com/strikec71/SyncWatch
+https://github.com/strikec71/SyncWatch/issues

@@ -1,0 +1,11 @@
+{
+  "extensionName": {
+    "message": "SyncWatch"
+  },
+  "extensionDescription": {
+    "message": "Дивіться відео разом: синхронне відтворення для групи до 10 осіб."
+  },
+  "actionTitle": {
+    "message": "SyncWatch — показати/приховати панель"
+  }
+}

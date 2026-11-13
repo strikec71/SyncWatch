@@ -1,0 +1,12 @@
+SyncWatch
+
+Tonton video bersama: sinkronisasi pemutaran untuk hingga 10 orang.
+
+SyncWatch menyinkronkan pemutaran video dan menyediakan chat ruang. SyncWatch tidak menyiarkan video atau audio yang Anda tonton.
+
+Buat ruang · Gabung ruang · Undang
+Chat · Mode menonton · Peserta
+
+Relai mengirim informasi ini kepada peserta lain di ruang yang sama. Relai bawaan berjalan di Cloudflare Workers. Anda juga dapat memilih relai tepercaya lain di Setelan atau menyetujui relai dari undangan. Relai dapat membaca pesan ruang; pesan tidak dienkripsi secara end-to-end.
+
+SyncWatch tidak memiliki sistem akun, iklan, analitik, atau skrip pelacakan. SyncWatch tidak menjual data Anda. Pilih nama tampilan dan isi chat yang bersedia Anda bagikan kepada semua orang di ruang Anda.

@@ -1,0 +1,6 @@
+{
+  "pageReadsDraft": true,
+  "pageReadsRenderedHistory": true,
+  "syntheticPageClickTriggersRelayChange": true,
+  "transport": "Mocked WebExtension transport: no external relay connection"
+}

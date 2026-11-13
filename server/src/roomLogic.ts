@@ -17,8 +17,8 @@ export interface PeerState {
   isHost: boolean;
   hasControl: boolean;
   detached: boolean;
-  buffering?: boolean;
-  ad?: boolean;
+  /** Explicitly false until a validated JOIN; omitted only by legacy pure callers. */
+  joined?: boolean;
 }
 
 /**
@@ -30,10 +30,11 @@ export function electHost(peers: PeerState[]): number | null {
   let host: number | null = null;
   let fallback = Infinity;
   for (const p of peers) {
+    if (p.joined === false) continue;
     if (p.connId < fallback) fallback = p.connId;
     if (!p.detached && (host === null || p.connId < host)) host = p.connId;
   }
-  return host !== null ? host : fallback;
+  return host !== null ? host : Number.isFinite(fallback) ? fallback : null;
 }
 
 /**
@@ -56,14 +57,12 @@ export function staleConnIds(
 
 /** internal peers → wire ROSTER (self включён в peers). */
 export function shapeRoster(peers: PeerState[], self: number): RosterMessage {
-  const shaped: RosterPeer[] = peers.map((p) => ({
+  const shaped: RosterPeer[] = peers.filter(p => p.joined !== false).map((p) => ({
     id: p.connId,
     name: p.name,
     isHost: p.isHost,
     hasControl: p.hasControl,
     detached: p.detached,
-    ...(p.buffering === undefined ? {} : { buffering: p.buffering }),
-    ...(p.ad === undefined ? {} : { ad: p.ad }),
   }));
   return { type: 'ROSTER', self, peers: shaped };
 }
@@ -106,6 +105,7 @@ export type RelayDecision =
  * `decide` отвечает лишь за релей-измерение (эти сообщения никогда не транслируются как есть).
  */
 export function decide(msg: WireMessage, sender: PeerState, size: number): RelayDecision {
+  if (sender.joined === false && msg.type !== 'JOIN') return { kind: 'drop' };
   switch (msg.type) {
     case 'PING':
     case 'JOIN':

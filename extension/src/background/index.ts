@@ -1,5 +1,3 @@
-import { tr } from '../shared/i18n';
-import { setLanguage } from '../shared/i18n';
 // Background service worker — тонкая точка входа ХАБА.
 // Синхрон — принадлежность ВКЛАДКИ: сессия резолвится по `sender.tab.id` (реестр в
 // state.ts), у каждой вкладки свой WS/комната/roster/островок. Логика по модулям:
@@ -11,7 +9,8 @@ import { setLanguage } from '../shared/i18n';
 // Засыпание SW гасим WS keepalive (PING) по browser.alarms; аларм-тик итерирует все сессии.
 
 import browser from '../shared/browser';
-import { loadSettings, saveSettings, updateSettings, useBackgroundSettings } from '../shared/settings';
+import { translate } from '../shared/i18n';
+import { loadSettings, saveSettings, migrateSettings } from '../shared/settings';
 import type {
   RuntimeMessage,
   NoticeMsg,
@@ -32,73 +31,129 @@ import {
 } from './state';
 import { connect, disconnect, cancelReconnect, checkWatchdog, checkIdle, reconnectTick, maybeResume } from './connection';
 import { onPlayerEvent, onBuffering, onBeat, onAd, onVideoReady } from './sync';
-import { onNavReport, onMediaSig, onMediaApplyFailed, normalizeSyncUrl } from './nav';
+import { onNavReport, onMediaSig, onMediaApplyFailed } from './nav';
 import { notifyEvent, notifyPopup, statusSnapshot } from './roster';
-import { onSendQuickMessage, onSendTextMessage } from './chat';
-import {
-  PRESENCE_ALARM,
-  tickPresence,
-  beatPresence,
-  revokePresence,
-  ensurePresenceAlarm,
-  handleGetFriends,
-  handleAddFriendLink,
-  handleAcceptFriend,
-  handleDeclineFriend,
-  handleRemoveFriend,
-  handleJoinFriend,
-  handleFriendRequestIncoming,
-} from './friends';
-import { persistSessions, restoreSessions } from './persistence';
-import { startNotifier } from './notifier';
-import { syncHolds } from './roster';
-import { framesWithVideo, resetTabFrames, onVideoPresence, queryVideoAvailable, forgetTab } from './presence';
+import { onVideoPresence, queryVideoAvailable, forgetTab } from './presence';
+import { onSendChatMessage } from './chat';
+import { normalizeRelayUrl, isSettingsSender } from '../shared/security';
+import { parseRuntimeInput } from '../shared/runtime-validation';
+import { issuePrivateChatToken, registerPrivateChat, releasePrivateChat, isPrivateChatPage, privateChatAuthorized, forgetPrivateChatTab } from './private-chat';
+import { hudPresenterFrame, setHudPresenter, sendToHudPresenter, forgetHudTab } from './hud-routing';
 
-useBackgroundSettings();
-startNotifier();
+/** Last top-frame fullscreen/chat eligibility, including frames that load after the broadcast. */
+const chatEligibilityByTab = new Map<number, { frameId: number; enabled: boolean }>();
+function canOpenChat(tabId: number | undefined): boolean {
+  if (tabId == null) return false;
+  const eligibility = chatEligibilityByTab.get(tabId);
+  return eligibility?.enabled === true && eligibility.frameId === hudPresenterFrame(tabId) && peekSession(tabId)?.connected === true;
+}
 
 
 /** Снимок «вкладка не в комнате» — для get-status от ещё не подключённой вкладки. */
 function emptySnapshot(): StatusSnapshot {
   return {
-    connected: false, peerPresent: false, room: '', deviceName: '', peerName: '',
+    connected: false, connectionState: 'disconnected', peerPresent: false, room: '', deviceName: '', peerName: '',
     peers: [], amHost: false, amController: false, detached: false, self: -1,
   };
 }
 
-const handleMessage: Parameters<typeof browser.runtime.onMessage.addListener>[0] =
-  (msg: RuntimeMessage, sender, sendResponse) => {
-    if (!msg || typeof msg !== 'object') return;
+browser.runtime.onMessage.addListener(
+  (raw: unknown, sender, sendResponse) => {
+    if (sender.id !== undefined && sender.id !== browser.runtime.id) return;
+    const msg = parseRuntimeInput(raw);
+    if (!msg) { sendResponse({ ok: false, error: 'INVALID_MESSAGE' }); return; }
     const tabId = sender.tab?.id;
     const frameId = sender.frameId ?? 0;
+    if ((tabId !== undefined && (!Number.isSafeInteger(tabId) || tabId < 0)) || !Number.isSafeInteger(frameId) || frameId < 0) return;
+    if (isPrivateChatPage(sender.url) && msg.kind !== 'private-chat-register' && (tabId === undefined || !privateChatAuthorized(tabId, frameId, msg.kind))) {
+      sendResponse({ ok: false, error: 'UNAUTHORIZED' }); return;
+    }
 
     switch (msg.kind) {
-      case 'open-overlay':
-        if (tabId != null) void browser.tabs.sendMessage(tabId, { kind: 'show-overlay' }, { frameId: 0 }).catch(() => {});
-        sendResponse({ ok: true }); return;
-      case 'save-settings':
-        updateSettings(msg.patch).then(settings => sendResponse({ settings })).catch(e => sendResponse({ error: String(e) }));
+      case 'private-chat-token':
+        if (tabId == null) { sendResponse({ error: 'UNAUTHORIZED' }); return; }
+        try { sendResponse({ token: issuePrivateChatToken(tabId, frameId, msg.role) }); }
+        catch { sendResponse({ error: 'PRIVATE_CHAT_CAPACITY' }); }
+        return;
+      case 'private-chat-register': {
+        const role = tabId == null ? null : registerPrivateChat(tabId, frameId, sender.url, msg.token);
+        const session = tabId != null && role ? peekSession(tabId) : undefined;
+        sendResponse({ ok: role !== null, role, status: session ? statusSnapshot(session) : emptySnapshot() });
+        return;
+      }
+      case 'private-chat-release':
+        if (tabId != null) releasePrivateChat(tabId, frameId, msg.token);
+        sendResponse({ ok: true });
+        return;
+      case 'open-settings': {
+        const relay = msg.serverUrl === undefined ? null : normalizeRelayUrl(msg.serverUrl);
+        if (msg.serverUrl !== undefined && !relay) { sendResponse({ ok: false, error: 'SERVER_INVALID' }); return; }
+        const fragment = new URLSearchParams();
+        if (tabId != null) fragment.set('tab', String(tabId));
+        if (msg.room) fragment.set('room', msg.room);
+        if (relay) fragment.set('relay', relay);
+        void browser.tabs.create({ url: `${browser.runtime.getURL('settings.html')}#${fragment}` })
+          .then(() => sendResponse({ ok: true })).catch(() => sendResponse({ ok: false, error: 'SETTINGS_FAILED' }));
         return true;
+      }
+      case 'approve-connection': {
+        if (!isSettingsSender(sender, browser.runtime.id, browser.runtime.getURL('settings.html'))) {
+          sendResponse({ ok: false, error: 'UNAUTHORIZED' }); return;
+        }
+        const relay = normalizeRelayUrl(msg.serverUrl);
+        if (!relay) { sendResponse({ ok: false, error: 'SERVER_INVALID' }); return; }
+        void (async () => {
+          try {
+            const target = await browser.tabs.get(msg.tabId);
+            const session = getSession(msg.tabId);
+            const approvalEpoch = ++session.connectEpoch;
+            const settings = await loadSettings();
+            const trustedRelayUrls = [...new Set([...settings.trustedRelayUrls, settings.serverUrl, relay].map(normalizeRelayUrl).filter((url): url is string => url !== null))].slice(-32);
+            await saveSettings({ serverUrl: relay, trustedRelayUrls, room: msg.room });
+            if (session.connectEpoch !== approvalEpoch || peekSession(msg.tabId) !== session) { sendResponse({ ok: false, error: 'CONNECT_CANCELLED' }); return; }
+            cancelReconnect(session);
+            sendResponse(await connect(session, msg.room, relay, target.url ?? ''));
+          } catch { sendResponse({ ok: false, error: 'CONNECT_FAILED' }); }
+        })();
+        return true;
+      }
+      case 'hud-presenter':
+        if (tabId != null && typeof msg.active === 'boolean' && setHudPresenter(tabId, frameId, msg.active)) {
+          chatEligibilityByTab.delete(tabId);
+          const s = peekSession(tabId);
+          if (s) notifyPopup(s);
+        }
+        sendResponse({ ok: true, pageUrl: sender.tab?.url });
+        return;
+      case 'query-chat-availability':
+        sendResponse({ enabled: canOpenChat(tabId) });
+        return;
+      case 'chat-input-request':
+        if (tabId != null && frameId !== 0 && canOpenChat(tabId)) {
+          sendToHudPresenter(tabId, msg);
+        }
+        return;
+      case 'hud-fullscreen':
+        if (tabId != null && frameId === hudPresenterFrame(tabId) && typeof msg.fullscreen === 'boolean') {
+          const enabled = msg.fullscreen && peekSession(tabId)?.connected === true;
+          chatEligibilityByTab.set(tabId, { frameId, enabled });
+          void browser.tabs.sendMessage(tabId, { kind: 'hud-fullscreen', fullscreen: enabled }).catch(() => {});
+        }
+        return;
       case 'connect': {
         if (tabId == null) { sendResponse({ ok: false, error: 'no tab' }); return; }
         const s = getSession(tabId);
         cancelReconnect(s); // явное подключение — начинаем backoff заново
-        // Fix 4 (пропадающая панель): baseline страницы = URL вкладки-отправителя, синхронно
-        // при connect. Тогда «первый репорт» не пуст → направленный NAV снапшота с тем же URL
-        // (новичок уже на нужной странице) распознаётся как url===baseline → без reload островка.
-        if (s.pageUrl === '' && sender.tab?.url) {
-          const base = normalizeSyncUrl(sender.tab.url);
-          if (base) s.pageUrl = base;
-        }
-        connect(s, msg.room, msg.serverUrl).then((res) => {
-          sendResponse(res);
-          void beatPresence(); // статус «смотрит» у друзей без ожидания presence-аларма
-        });
+        connect(s, msg.room, msg.serverUrl, sender.tab?.url ?? '').then(sendResponse)
+          .catch(() => sendResponse({ ok: false, error: 'CONNECT_FAILED' }));
         return true; // ответ асинхронный
       }
       case 'disconnect': {
+        if (tabId != null) {
+          chatEligibilityByTab.delete(tabId);
+          void browser.tabs.sendMessage(tabId, { kind: 'hud-fullscreen', fullscreen: false }).catch(() => {});
+        }
         if (tabId != null) { const s = peekSession(tabId); if (s) { disconnect(s); forgetSession(tabId); } }
-        void beatPresence(); // комнаты больше нет → друзья видят «онлайн», не «смотрит»
         sendResponse({ ok: true });
         return;
       }
@@ -117,7 +172,7 @@ const handleMessage: Parameters<typeof browser.runtime.onMessage.addListener>[0]
         // Синхрон URL страницы (Фаза 2): только верхний фрейм. peekSession (без создания) —
         // nav-report шлётся на ВСЕХ страницах (all_urls); плодить сессии на каждой вкладке
         // нельзя. Нет сессии → нечего синхронизировать; baseline подхватится ре-репортом.
-        if (tabId != null && frameId === 0) { const s = peekSession(tabId); if (s) { maybeResume(s); onNavReport(s, msg.url); } }
+        if (tabId != null && frameId === 0) { const s = peekSession(tabId); if (s) { maybeResume(s); onNavReport(s, sender.tab?.url ?? msg.url); } }
         return;
       case 'media-sig':
         // Синхрон серии/озвучки (Фаза 3): репорт из фрейма ПЛЕЕРА (Kodik-iframe, не обяз.
@@ -160,73 +215,32 @@ const handleMessage: Parameters<typeof browser.runtime.onMessage.addListener>[0]
       case 'video-presence':
         // Любой фрейм сообщает, есть ли в нём <video>. Хаб агрегирует по вкладке и
         // пушит доступность в островок (frame 0) — чтобы он не всплывал на страницах без видео.
-        if (tabId != null) {
-          const first = framesWithVideo(tabId).length === 0;
-          onVideoPresence(tabId, frameId, msg.present);
-          const s = peekSession(tabId);
-          if (msg.present && s && (first || !framesWithVideo(tabId).includes(s.frameId))) { onVideoReady(s, frameId); syncHolds(s); }
-          if (msg.present && s?.pendingPageUrl) onNavReport(s, s.pendingPageUrl);
-        }
+        if (tabId != null) onVideoPresence(tabId, frameId, msg.present);
         return;
       case 'query-video':
         // Верхний фрейм при загрузке спрашивает: есть ли уже видео в этой вкладке
         // (дочерние фреймы могли отрепортить раньше, чем островок подписался на push).
         sendResponse({ available: tabId != null && queryVideoAvailable(tabId) });
         return;
-      case 'send-quick-message':
-      case 'send-text-message': {
-        const s = tabId != null ? peekSession(tabId) : null;
-        sendResponse(s ? (msg.kind === 'send-quick-message' ? onSendQuickMessage(s, msg.code) : onSendTextMessage(s, msg.text)) : { ok: false, error: tr('Подключитесь к комнате') });
+      case 'send-chat-message': {
+        const session = tabId != null ? peekSession(tabId) : undefined;
+        sendResponse(session ? onSendChatMessage(session, msg.text) : { ok: false, error: 'chat-disconnected' });
         return;
-      }
-      case 'set-chat-draft': {
-        const s = tabId != null ? peekSession(tabId) : null;
-        if (s && typeof msg.text === 'string' && msg.text.length <= 200) s.chatDraft = msg.text;
-        sendResponse({ok:true}); return;
       }
       case 'get-chat-log':
         // островок при маунте подтягивает лог чата сессии (переживает ремаунт/перезагрузку).
-        sendResponse({ entries: tabId != null ? (peekSession(tabId)?.chatLog ?? []) : [], draft: tabId != null ? (peekSession(tabId)?.chatDraft ?? '') : '' });
+        sendResponse({ entries: tabId != null ? (peekSession(tabId)?.chatLog ?? []) : [] });
         return;
-      case 'get-friends':
-        // Друзья — глобальные данные (не per-tab): отвечаем сразу, свежесть добьёт tick.
-        void handleGetFriends(sendResponse);
-        return true;
-      case 'add-friend-link':
-        void handleAddFriendLink(sendResponse);
-        return true;
-      case 'accept-friend':
-      case 'decline-friend':
-      case 'remove-friend':
-      case 'join-friend':
-      case 'friend-request-incoming': {
-        if (tabId == null || (msg.kind === 'friend-request-incoming' && frameId !== 0)) { sendResponse({ ok: false, error: tr('Недоступно в этом фрейме') }); return; }
-        const action = msg.kind === 'accept-friend' ? handleAcceptFriend(msg.id)
-          : msg.kind === 'decline-friend' ? handleDeclineFriend(msg.id)
-          : msg.kind === 'remove-friend' ? handleRemoveFriend(msg.id)
-          : msg.kind === 'join-friend' ? handleJoinFriend(msg.id) : handleFriendRequestIncoming(msg);
-        action.then(() => sendResponse({ ok: true })).catch(e => sendResponse({ ok: false, error: e instanceof Error ? e.message : String(e) }));
-        return true;
-      }
+
     }
-  };
-
-let initialized = false;
-const restored = restoreSessions().catch(() => {}).then(async () => {
-  initialized = true;
-  for (const s of allSessions()) if (s.autoConnect && !s.idleClosed) void connect(s, s.room, s.serverUrl);
-});
-browser.runtime.onMessage.addListener((msg, sender, reply) => {
-  if (!initialized) { void restored.then(() => handleMessage(msg, sender, reply)); return true; }
-  return handleMessage(msg, sender, reply);
-});
-
-browser.tabs.onUpdated.addListener((tabId, change) => {
-  if (change.status === 'loading') { resetTabFrames(tabId); const s = peekSession(tabId); if (s) { s.frameId = 0; s.mediaSig = ''; } }
-});
+  },
+);
 
 // Вкладка закрыта — гасим её сессию и карты (иначе утечёт сокет/состояние).
 browser.tabs.onRemoved.addListener((tabId) => {
+  chatEligibilityByTab.delete(tabId);
+  forgetHudTab(tabId);
+  forgetPrivateChatTab(tabId);
   const s = peekSession(tabId);
   if (s) { disconnect(s); forgetSession(tabId); }
   forgetTab(tabId);
@@ -236,8 +250,6 @@ browser.tabs.onRemoved.addListener((tabId) => {
  *  но остаёмся в комнате. Un-detach: шлём MODE, снапшот прилетит направленным STATE. */
 function setMode(s: Session, msg: SetModeMsg): void {
   s.detached = msg.detached;
-  syncHolds(s);
-  void persistSessions().catch(() => {});
   sendWire(s, { type: 'MODE', detached: msg.detached });
   notifyPopup(s);
 }
@@ -249,12 +261,6 @@ function setControl(s: Session, msg: SetControlMsg): void {
 }
 
 browser.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === PRESENCE_ALARM) {
-    // Друзья: beat «я онлайн вот в комнате» + query статусов/инбокса. HTTP к тому же
-    // Worker, не через WS-релей. Гасит себя ensurePresenceAlarm, когда друзей нет.
-    void tickPresence();
-    return;
-  }
   if (alarm.name === KEEPALIVE_ALARM) {
     // PING (а не BEAT) по всем связанным сессиям — keepalive не должен вызывать ложную
     // коррекцию дрейфа. Сервер PING поглощает и не релеит. Тем же тиком — watchdog.
@@ -283,46 +289,30 @@ browser.alarms.onAlarm.addListener((alarm) => {
 
 // Тумблер на иконке расширения: показывает/скрывает островок (overlayEnabled);
 // content-скрипты реагируют через storage.onChanged.
-browser.action.onClicked.addListener(async (tab) => {
-  if (tab.id != null) {
-    try { await browser.tabs.sendMessage(tab.id, { kind: 'toggle-overlay' }, { frameId: 0 }); }
-    catch { await browser.action.setTitle({ title: tr('SyncWatch — откройте обычную веб-страницу и перезагрузите ее') }); }
-  }
+browser.action.onClicked.addListener(async () => {
+  const s = await loadSettings();
+  await saveSettings({ overlayEnabled: !s.overlayEnabled });
 });
 
 /** Отразить состояние островка на иконке (бейдж «off» когда скрыт). */
 async function syncActionBadge(): Promise<void> {
   try {
     const s = await loadSettings();
-    await browser.action.setBadgeText({ text: s.overlayEnabled ? '' : 'off' });
+    await browser.action.setBadgeText({ text: s.overlayEnabled ? '' : '×' });
     await browser.action.setTitle({
-      title: s.overlayEnabled ? tr('SyncWatch — скрыть островок') : tr('SyncWatch — показать островок'),
+      title: `SyncWatch — ${translate(s.language, s.overlayEnabled ? 'hidePanel' : 'showPanel')}`,
     });
   } catch { /* action API недоступно — пропускаем */ }
 }
 
 // Авто-подключение теперь per-tab: инвайт-хэш во вкладке (invite.ts) или ручной «Подключиться».
 // Глобального «подключить весь браузер к одной комнате» больше нет (сессии независимы).
-browser.runtime.onInstalled.addListener(() => { void syncActionBadge(); void ensurePresenceAlarm(); });
-browser.runtime.onStartup.addListener(() => { void syncActionBadge(); void ensurePresenceAlarm(); });
+browser.runtime.onInstalled.addListener(() => { void syncActionBadge(); });
+browser.runtime.onStartup.addListener(() => { void syncActionBadge(); });
 browser.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && changes.settings) {
-    setLanguage(changes.settings.newValue?.language);
-    void syncActionBadge();
-    const next = changes.settings.newValue;
-    const old = changes.settings.oldValue;
-    if (next?.sharePresence === false && old?.sharePresence !== false) void revokePresence(old?.serverUrl);
-    if (old?.serverUrl && next?.serverUrl !== old.serverUrl) void revokePresence(old.serverUrl);
-    if (next?.sharePresence !== false) void tickPresence();
-    for (const s of allSessions()) {
-      if (typeof next?.deviceName === 'string' && next.deviceName !== s.deviceName) { s.deviceName = next.deviceName; sendWire(s, { type: 'JOIN', room: s.room, name: s.deviceName }); }
-      if (typeof next?.autoConnect === 'boolean') s.autoConnect = next.autoConnect;
-      if (typeof next?.driftThreshold === 'number') s.driftThreshold = next.driftThreshold;
-    }
-    void persistSessions().catch(() => {});
-  }
-  if (area === 'local' && (changes.settings || changes.friends)) void ensurePresenceAlarm();
-
+  if (area !== 'local') return;
+  if (changes.settings) void syncActionBadge();
 });
 void syncActionBadge(); // при инициализации service worker
-void ensurePresenceAlarm(); // presence-аларм переживает выгрузку SW — восстанавливаем на старте
+void migrateSettings();
+void browser.alarms.clear('syncwatch-presence');

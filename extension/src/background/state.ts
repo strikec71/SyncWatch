@@ -1,4 +1,3 @@
-import { tr } from '../shared/i18n';
 // Ядро состояния хаба: РЕЕСТР сессий по вкладкам, константы и чистые селекторы.
 // Синхрон — принадлежность ВКЛАДКИ: каждая видео-вкладка держит свою `Session` (свой WS,
 // комнату, roster, активный фрейм). Реестр `sessions: Map<tabId, Session>` заменил бывший
@@ -7,7 +6,7 @@ import { tr } from '../shared/i18n';
 // Ни от кого не зависит (только типы) — все остальные модули импортируют отсюда.
 
 import type { RosterPeer, ClientMessage } from '../shared/protocol';
-import type { ChatEntry } from '../shared/messages';
+import type { ChatEntry, ConnectionState } from '../shared/messages';
 
 export const KEEPALIVE_ALARM = 'syncwatch-keepalive';
 export const RECONNECT_ALARM = 'syncwatch-reconnect'; // персистентный фолбэк реконнекта (переживает выгрузку SW)
@@ -19,7 +18,7 @@ export const BACKOFF_CAP = 30000; // мс — потолок задержки
 export const BACKOFF_JITTER = 1000; // мс — верхняя граница случайной добавки
 
 // Dead-socket watchdog (Фаза A): если соединение «молчит» дольше — форсируем реконнект.
-export const WATCHDOG_SILENCE_MS = 180000;
+export const WATCHDOG_SILENCE_MS = 45000;
 
 // Авто-дисконнект по простою: если нет НИКАКОЙ реальной активности просмотра (beat при
 // воспроизведении, событие плеера, входящий STATE/BEAT) дольше этого — сокет закрывается
@@ -56,19 +55,14 @@ export interface Session {
   tabId: number;
   ws: WebSocket | null;
   connected: boolean;
-  room: string;
-  updateVersion: string;
+  connectionState: ConnectionState;
+  error?: string;
   serverUrl: string;
-  navigationOrigin: string;
-  pendingPageUrl: string;
-  pendingPageAt: number;
-  phase: 'disconnected' | 'connecting' | 'joined' | 'retrying' | 'error' | 'idle';
-  error: string;
-  revision: number;
-  contentMismatch: boolean;
-  mismatchSig: string | null;
-  connectGeneration: number;
-  openTimer: ReturnType<typeof setTimeout> | null;
+  connectEpoch: number;
+  /** Explicitly approved page origin; never learned from peer NAV messages. */
+  approvedOrigin: string;
+  navSuspended: boolean;
+  room: string;
   /** Наш connId (из ROSTER.self). -1 = ещё не в комнате. */
   myConnId: number;
   /** Весь roster: connId → участник (себя включая). */
@@ -138,8 +132,7 @@ export interface Session {
    *  переживает ремаунт островка и перезагрузку вкладки; teardownSocket его НЕ чистит
    *  (реконнект сохраняет), а ручной disconnect уничтожает Session → лог обнуляется сам. */
   chatLog: ChatEntry[];
-  chatDraft: string;
-  /** Метка последнего ОТПРАВЛЕННОГО нами быстрого сообщения — антиспам-кулдаун. */
+  /** Метка последнего ОТПРАВЛЕННОГО нами сообщения — антиспам-кулдаун. */
   lastChatSentAt: number;
 }
 
@@ -156,7 +149,12 @@ export function createSession(tabId: number): Session {
     tabId,
     ws: null,
     connected: false,
-    room: '', updateVersion: '', serverUrl: '', navigationOrigin: '', pendingPageUrl: '', pendingPageAt: 0, phase: 'disconnected', error: '', revision: -1, contentMismatch: false, mismatchSig: null, connectGeneration: 0, openTimer: null,
+    connectionState: 'disconnected',
+    serverUrl: '',
+    connectEpoch: 0,
+    approvedOrigin: '',
+    navSuspended: true,
+    room: '',
     myConnId: -1,
     roster: new Map(),
     blocks: new Map(),
@@ -187,7 +185,6 @@ export function createSession(tabId: number): Session {
     expectedSigAt: 0,
     lastSigSentAt: 0,
     chatLog: [],
-    chatDraft: '',
     lastChatSentAt: 0,
   };
 }
@@ -280,8 +277,8 @@ export function livePeers(s: Session): RosterPeer[] {
 
 /** Имя участника по connId (или дефолт). */
 export function peerName(s: Session, id: number | undefined): string {
-  if (id == null) return tr('Партнёр');
-  return s.roster.get(id)?.name || tr('Партнёр');
+  if (id == null) return '';
+  return s.roster.get(id)?.name || '';
 }
 
 /** Низкоуровневая отправка в WS сессии. Гейтит ws/connected, гасит исключения.

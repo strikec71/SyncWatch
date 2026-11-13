@@ -1,0 +1,28 @@
+Assistam a vídeos juntos: reprodução sincronizada para até 10 pessoas.
+
+Sincronize reprodução, pausa, avanço e velocidade. Assista de forma independente no modo individual e volte à sincronização sem sair da sala ou do chat.
+
+No modo normal, controles, participantes e chat ficam em um painel. Em tela cheia, os painéis se distribuem pelas bordas do vídeo. As mensagens recebidas também podem aparecer como texto que desaparece acima da área de legendas.
+
+Como começar
+1. Instale a extensão no navegador de cada participante e abra o mesmo vídeo ao qual todos tenham acesso.
+2. Clique em Criar sala e depois em Convidar. Ao criar a sala, a conexão é automática.
+3. Abra o convite no segundo navegador e autorize o servidor em Configurações. O servidor padrão já está incluído; não é preciso criar uma conta SyncWatch nem configurar um servidor próprio.
+
+Funciona com players de vídeo HTML compatíveis. Cada participante precisa do próprio acesso ao vídeo, incluindo assinatura quando exigida. O SyncWatch não fornece vídeos, não contorna restrições de acesso nem garante suporte a todos os sites. Se a reprodução automática for bloqueada, clique em Reproduzir.
+
+Dados enviados à sua sala
+• O código da sala e o nome de exibição que você escolheu.
+• Comandos de reprodução, posição, velocidade e status de carregamento ou de anúncios.
+• A URL da página do vídeo e o episódio ou a faixa de áudio selecionados, quando houver suporte.
+• Mensagens de chat de até 200 caracteres.
+• Um identificador temporário de conexão, atribuído a cada conexão.
+
+O servidor de retransmissão envia essas informações aos demais participantes da mesma sala. O servidor padrão é executado no Cloudflare Workers. Você também pode escolher outro servidor confiável nas Configurações ou autorizar um servidor a partir de um convite. O servidor pode ler as mensagens da sala; elas não são criptografadas de ponta a ponta.
+
+O SyncWatch não tem sistema de contas, publicidade, análise de uso nem scripts de rastreamento. Ele não vende seus dados. Escolha um nome de exibição e um conteúdo para o chat que você se sinta à vontade para compartilhar com todos da sua sala.
+
+Política de privacidade: https://syncwatch-signal.strikec71.workers.dev/privacy?lang=pt-BR
+
+https://github.com/strikec71/SyncWatch
+https://github.com/strikec71/SyncWatch/issues

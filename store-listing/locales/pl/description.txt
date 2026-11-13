@@ -1,0 +1,28 @@
+Oglądajcie filmy razem: zsynchronizowane odtwarzanie dla maksymalnie 10 osób.
+
+Synchronizuj odtwarzanie, pauzę, przewijanie i prędkość. Tryb solo pozwala oglądać niezależnie, a potem wrócić do synchronizacji bez opuszczania pokoju i czatu.
+
+W trybie zwykłym sterowanie, uczestnicy i czat są w jednym panelu. Na pełnym ekranie panele rozkładają się przy krawędziach filmu. Przychodzące wiadomości mogą też pojawiać się jako zanikający tekst nad obszarem napisów.
+
+Jak zacząć
+1. Zainstaluj rozszerzenie w przeglądarce każdego uczestnika i otwórz ten sam film dostępny dla wszystkich.
+2. Utwórz pokój, a potem wyślij zaproszenie. Utworzenie pokoju automatycznie z nim łączy.
+3. Otwórz zaproszenie w drugiej przeglądarce i zatwierdź serwer w ustawieniach. Domyślny serwer jest dołączony; konto SyncWatch ani konfiguracja własnego serwera nie są potrzebne.
+
+Działa ze zgodnymi odtwarzaczami wideo HTML. Każdy uczestnik musi mieć własny dostęp do filmu, w tym wymaganą subskrypcję. SyncWatch nie dostarcza filmów, nie omija ograniczeń dostępu i nie gwarantuje obsługi każdej witryny. Jeśli autoodtwarzanie jest zablokowane, naciśnij Odtwórz.
+
+Dane wysyłane do Twojego pokoju
+• Kod pokoju i wybrana przez Ciebie wyświetlana nazwa.
+• Polecenia odtwarzania, pozycja, prędkość oraz stan buforowania lub reklam.
+• Adres URL strony z filmem oraz wybrany odcinek lub ścieżka dźwiękowa, jeśli są obsługiwane.
+• Wiadomości czatu o długości do 200 znaków.
+• Tymczasowy identyfikator połączenia, nadawany przy każdym połączeniu.
+
+Serwer pośredniczący przekazuje te informacje innym uczestnikom tego samego pokoju. Domyślny serwer działa na Cloudflare Workers. Możesz też wybrać inny zaufany serwer w Ustawieniach lub zatwierdzić go z zaproszenia. Serwer może czytać wiadomości w pokoju — nie są one szyfrowane metodą end-to-end.
+
+SyncWatch nie ma systemu kont, reklam, analityki ani skryptów śledzących. Nie sprzedaje Twoich danych. Wybierz wyświetlaną nazwę i treść wiadomości, którymi chcesz dzielić się ze wszystkimi osobami w pokoju.
+
+Polityka prywatności: https://syncwatch-signal.strikec71.workers.dev/privacy?lang=pl
+
+https://github.com/strikec71/SyncWatch
+https://github.com/strikec71/SyncWatch/issues

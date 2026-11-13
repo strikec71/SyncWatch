@@ -1,4 +1,3 @@
-import { tr } from '../shared/i18n';
 // Синхрон идентичности контента (Фаза 2): URL страницы вкладки в пределах комнаты.
 // Аниме-/видео-сайты меняют серию сменой адреса (напр. jut.su) — а протокол синхрона
 // command-only и «идентичности контента» не знает, поэтому приглашённый попадал на
@@ -13,6 +12,7 @@ import { tr } from '../shared/i18n';
 //  • Пока навигируемся (expectedNav) — входящий STATE дропаем (адресован старому документу).
 
 import browser from '../shared/browser';
+import { normalizeNavigationUrl } from '../shared/security';
 import type { NavMessage } from '../shared/protocol';
 import {
   type Session,
@@ -24,9 +24,8 @@ import {
   EXPECTED_NAV_TTL_MS,
 } from './state';
 import { requestGateResync, sendToActiveFrame } from './sync';
-import { persistSessions } from './persistence';
-import { queryVideoAvailable, resetTabFrames } from './presence';
-import { notifyEvent, notifyPopup } from './roster';
+import { resetTabFrames } from './presence';
+import { notifyEvent } from './roster';
 
 // Окно разбора перекрёстных навигаций: если МЫ сами отправили NAV не дольше этого назад,
 // а тут прилетает встречный — это гонка, решаем по host-приоритету (не по времени).
@@ -34,22 +33,19 @@ const NAV_CONFLICT_WINDOW_MS = 4000;
 
 // ── Чистые функции (unit-testable) ───────────────────────────────────────────
 
-/** Нормализация URL для сравнения идентичности страницы: только http/https (иначе null —
- *  javascript:/data:/about: не навигируем), срезаем hash (инвайт-хэш, якоря), host в нижний
- *  регистр. Query СОХРАНЯЕМ (серия/сезон могут жить в нём). */
-export function normalizeSyncUrl(raw: string): string | null {
-  let u: URL;
-  try {
-    u = new URL(raw);
-  } catch {
-    return null;
-  }
-  if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
-  u.hash = '';
-  if (u.username || u.password) return null;
-  for (const key of [...u.searchParams.keys()]) if (/^(token|access_token|auth|authorization|password|session|sid|key|signature|api_key|utm_.+|fbclid|gclid)$/i.test(key)) u.searchParams.delete(key);
-  u.hostname = u.hostname.toLowerCase();
-  return u.href;
+/** Shared privacy policy: safe public HTTPS identities, retaining only known video query keys. */
+export const normalizeSyncUrl = normalizeNavigationUrl;
+
+/** Leaving the approved site suspends navigation instead of exporting the new site's address. */
+function suspendNavigation(s: Session): void {
+  s.navSuspended = true;
+  s.pageUrl = '';
+  s.expectedNav = null;
+  s.expectedSig = null;
+}
+function approvedPage(s: Session, raw: unknown): string | null {
+  const page = normalizeSyncUrl(raw);
+  return page && s.approvedOrigin !== '' && new URL(page).origin === s.approvedOrigin ? page : null;
 }
 
 export type NavReportDecision =
@@ -126,28 +122,10 @@ function liveExpected(s: Session, now: number): string | null {
 
 /** Верхний фрейм отрепортил URL вкладки → решаем и (если нужно) транслируем/выравниваем. */
 export function onNavReport(s: Session, rawUrl: string): void {
-  const url = normalizeSyncUrl(rawUrl);
-  if (url === null) return; // не-http(s) страница — синхронизировать нечего
-  if (s.navigationOrigin && new URL(url).origin !== s.navigationOrigin) {
-    if (!s.detached) {
-      s.detached = true; sendWire(s, { type: 'MODE', detached: true });
-      notifyEvent(s, tr('Вы покинули сайт просмотра — включен режим соло')); notifyPopup(s);
-      void persistSessions().catch(() => {});
-    }
-    return;
-  }
+  const url = approvedPage(s, rawUrl);
+  if (url === null) { suspendNavigation(s); return; }
+  s.navSuspended = false;
   const now = Date.now();
-  if (s.connected && s.navigationOrigin && url !== s.pageUrl && !queryVideoAvailable(s.tabId)) {
-    if (s.pendingPageUrl !== url) { s.pendingPageUrl = url; s.pendingPageAt = now; }
-    if (now - s.pendingPageAt >= 10000) {
-      s.detached = true; s.pendingPageUrl = '';
-      sendWire(s, { type: 'MODE', detached: true });
-      notifyEvent(s, tr('На новой странице нет видео — включен режим соло')); notifyPopup(s);
-      void persistSessions().catch(() => {});
-    }
-    return;
-  }
-  s.pendingPageUrl = '';
   const decision = onNavReportDecision({
     reported: url,
     baseline: s.pageUrl,
@@ -170,8 +148,8 @@ export function onNavReport(s: Session, rawUrl: string): void {
       noteActivity(s);      // марафон сериала: переход серии ≠ простой
       // Тост «переходим…» погиб с прошлым документом (reload) — досылаем свежий уже здесь.
       notifyEvent(s, s.navFromName
-        ? tr`Перешли на страницу комнаты вслед за ${s.navFromName}`
-        : tr('Перешли на страницу комнаты'));
+        ? `Перешли на страницу комнаты вслед за ${s.navFromName}`
+        : 'Перешли на страницу комнаты');
       s.navFromName = '';
       return;
     case 'ignore':
@@ -199,11 +177,7 @@ export function onNavReport(s: Session, rawUrl: string): void {
 
 /** Фрейм плеера отрепортил текущий выбор серии/сезона/озвучки → решаем и транслируем. */
 export function onMediaSig(s: Session, sig: string): void {
-  if (s.contentMismatch) {
-    if (s.mismatchSig !== sig) return;
-    s.contentMismatch = false; s.mismatchSig = null;
-    sendWire(s, { type: 'MODE', detached: false }); notifyPopup(s);
-  }
+  if (s.navSuspended || !s.approvedOrigin) return;
   const now = Date.now();
   const expected = s.expectedSig && now - s.expectedSigAt < EXPECTED_NAV_TTL_MS ? s.expectedSig : null;
   const decision = onNavReportDecision({
@@ -217,11 +191,9 @@ export function onMediaSig(s: Session, sig: string): void {
   switch (decision) {
     case 'set-baseline':
       s.mediaSig = sig;
-      void persistSessions().catch(() => {});
       return;
     case 'confirm-expected':
       s.mediaSig = sig;
-      void persistSessions().catch(() => {});
       s.expectedSig = null;
       noteActivity(s);
       return;
@@ -234,7 +206,6 @@ export function onMediaSig(s: Session, sig: string): void {
       return;
     case 'broadcast':
       s.mediaSig = sig;
-      void persistSessions().catch(() => {});
       s.lastSigSentAt = now;
       noteActivity(s);
       sendWire(s, { type: 'NAV', scope: 'player', sig, ts: now });
@@ -247,6 +218,7 @@ export function onMediaSig(s: Session, sig: string): void {
  *  позицию (resync Фазы 1). expectedSig — луп-гард (свой репорт подтвердит, не транслируем;
  *  STATE до готовности дропаем). */
 function applyRemoteMediaNav(s: Session, msg: NavMessage): void {
+  if (s.navSuspended || !s.approvedOrigin) return;
   if (msg.sig === undefined) return;
   const sig = msg.sig;
   noteActivity(s);
@@ -256,7 +228,7 @@ function applyRemoteMediaNav(s: Session, msg: NavMessage): void {
     detached: s.detached,
     amHost: amHost(s),
     fromHost: msg.from != null && s.roster.get(msg.from)?.isHost === true,
-    sentOwnNavAt: msg.revision === undefined ? s.lastSigSentAt : 0,
+    sentOwnNavAt: s.lastSigSentAt,
     now: Date.now(),
     conflictWindowMs: NAV_CONFLICT_WINDOW_MS,
     // Fix 3 не применяется к player-scope (нет reload вкладки) — покинутый url не ведём.
@@ -269,7 +241,7 @@ function applyRemoteMediaNav(s: Session, msg: NavMessage): void {
   s.expectedSig = sig;
   s.expectedSigAt = Date.now();
   s.mediaSig = sig;
-  notifyEvent(s, tr`${peerName(s, msg.from)} переключил(а) серию/озвучку — синхронизируем`);
+  notifyEvent(s, `${peerName(s, msg.from)} переключил(а) серию/озвучку — синхронизируем`);
   sendToActiveFrame(s, { kind: 'media-apply', sig });
 }
 
@@ -284,7 +256,11 @@ export function onApplyFailedDecision(p: {
   return p.expected != null && p.now - p.expectedAt < p.ttl ? 'adopt' : 'ignore';
 }
 
-/** Failed content selection suspends time synchronization until matching content is selected. */
+/** Content-скрипт не смог применить выбор партнёра (у нас нет такой озвучки/серии) — наборы
+ *  озвучек в балансерах реально различаются. Молчаливое расхождение допустимо by design:
+ *  НЕ откатываем комнату, НЕ шлём NAV. Но снимаем луп-гард (STATE/BEAT перестают дропаться —
+ *  чинит «висящий expectedSig») и чиним baseline на ПРАВДУ (наш реальный выбор), чтобы хост
+ *  потом не пушнул новичку несуществующий у себя sig. */
 export function onMediaApplyFailed(s: Session, actualSig: string | null): void {
   const decision = onApplyFailedDecision({
     expected: s.expectedSig,
@@ -293,11 +269,9 @@ export function onMediaApplyFailed(s: Session, actualSig: string | null): void {
     ttl: EXPECTED_NAV_TTL_MS,
   });
   if (decision === 'ignore') return;
-  s.contentMismatch = true; s.mismatchSig = s.expectedSig;
-  notifyPopup(s);
-  s.expectedSig = null; // contentMismatch blocks time synchronization until corrected
-  s.mediaSig = actualSig || ''; // Preserve only the actual local selection.
-  notifyEvent(s, tr('Не удалось переключить серию/озвучку за партнёром — такой опции нет в вашем плеере, остаёмся на текущей'));
+  s.expectedSig = null;                 // луп-гард снят: STATE/BEAT снова применяются немедленно
+  if (actualSig) s.mediaSig = actualSig; // baseline = наш реальный выбор (не чужой, которого нет)
+  notifyEvent(s, 'Не удалось переключить серию/озвучку за партнёром — такой опции нет в вашем плеере, остаёмся на текущей');
 }
 
 /** Входящий NAV партнёра. scope:'page' → навигация вкладки; scope:'player' → смена
@@ -306,13 +280,15 @@ export function onMediaApplyFailed(s: Session, actualSig: string | null): void {
  *  Async: перед reload сверяем РЕАЛЬНЫЙ URL вкладки (Fix 1) — если уже на нём, только baseline
  *  без перезагрузки (иначе гибнет островок у новичка, стоящего на нужной странице). */
 export async function applyRemoteNav(s: Session, msg: NavMessage): Promise<void> {
+  if (s.navSuspended || !s.approvedOrigin) return;
+  let actual: string | null;
+  try { actual = approvedPage(s, (await browser.tabs.get(s.tabId)).url); }
+  catch { return; }
+  if (!actual) { suspendNavigation(s); return; }
   if (msg.scope === 'player') { applyRemoteMediaNav(s, msg); return; }
   if (msg.url === undefined) return;
-  const url = normalizeSyncUrl(msg.url);
-  if (url === null) return; // ревалидация схемы на применении (defense-in-depth)
-  if (s.navigationOrigin && new URL(url).origin !== s.navigationOrigin) {
-    notifyEvent(s, tr('Комната предлагает другой сайт — откройте приглашение явно')); return;
-  }
+  const url = approvedPage(s, msg.url);
+  if (url === null) return;
   noteActivity(s);
 
   const now = Date.now();
@@ -322,7 +298,7 @@ export async function applyRemoteNav(s: Session, msg: NavMessage): Promise<void>
     detached: s.detached,
     amHost: amHost(s),
     fromHost: msg.from != null && s.roster.get(msg.from)?.isHost === true,
-    sentOwnNavAt: msg.revision === undefined ? s.lastNavSentAt : 0,
+    sentOwnNavAt: s.lastNavSentAt,
     now,
     conflictWindowMs: NAV_CONFLICT_WINDOW_MS,
     directed: msg.to != null,
@@ -332,15 +308,9 @@ export async function applyRemoteNav(s: Session, msg: NavMessage): Promise<void>
   });
   if (decision === 'ignore') return;
 
-  // Fix 1 (ключевой для обоих багов): вкладка уже на нужном URL? Тогда просто фиксируем
-  // baseline — БЕЗ tabs.update/reload, не сбрасывая frameId/lastSync/presence/островок.
-  try {
-    const tab = await browser.tabs.get(s.tabId);
-    if (msg.revision !== undefined && msg.revision < s.revision) return;
-    if (normalizeSyncUrl(tab.url ?? '') === url) { s.pageUrl = url; s.navigationOrigin ||= new URL(url).origin; return; }
-  } catch { /* вкладка ушла — обычная навигация ниже (upd тоже отвалится безопасно) */ }
+  // The browser supplied the current page above; an exact match needs no reload.
+  if (actual === url) { s.pageUrl = url; return; }
 
-  s.navigationOrigin ||= new URL(url).origin;
   s.expectedNav = url;
   s.expectedNavAt = Date.now();
   s.pageUrl = url;
@@ -348,7 +318,7 @@ export async function applyRemoteNav(s: Session, msg: NavMessage): Promise<void>
   s.frameId = 0;          // активный плеерный фрейм протух — новый документ переустановит
   s.lastSync = null;      // анти-эхо старого документа сбрасываем
   resetTabFrames(s.tabId); // presence старого документа больше не действует
-  notifyEvent(s, tr`${peerName(s, msg.from)} переключил(а) страницу — переходим…`);
+  notifyEvent(s, `${peerName(s, msg.from)} переключил(а) страницу — переходим…`);
   browser.tabs.update(s.tabId, { url }).catch(() => { /* нет host-прав (FF) / вкладка ушла */ });
 }
 

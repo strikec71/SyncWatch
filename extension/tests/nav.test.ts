@@ -30,6 +30,9 @@ function rp(id: number, over: Partial<RosterPeer> = {}): RosterPeer {
 function connectedSession(tabId: number, peers: RosterPeer[], myConnId: number) {
   const s = createSession(tabId);
   s.connected = true;
+  __setTabUrl(tabId, 'https://jut.su/1.html');
+  s.approvedOrigin = 'https://jut.su';
+  s.navSuspended = false;
   s.myConnId = myConnId;
   s.roster = new Map(peers.map((p) => [p.id, p]));
   const sent: unknown[] = [];
@@ -238,11 +241,12 @@ describe('onNavReport (side effects)', () => {
     expect(s.pageUrl).toBe('https://jut.su/1.html'); // baseline не двигаем при блоке
   });
 
-  it('не-http(s) страница игнорируется целиком', () => {
+  it('небезопасная страница останавливает NAV и очищает URL baseline', () => {
     const { s, sent } = connectedSession(14, [rp(1, { isHost: true }), rp(2)], 2);
     s.pageUrl = 'https://jut.su/1.html';
     onNavReport(s, 'about:blank');
-    expect(s.pageUrl).toBe('https://jut.su/1.html');
+    expect(s.pageUrl).toBe('');
+    expect(s.navSuspended).toBe(true);
     expect(sent).toEqual([]);
   });
 });
@@ -253,6 +257,7 @@ describe('applyRemoteNav (side effects)', () => {
   it('навигирует: ставит expectedNav, сбрасывает frameId/lastSync, чистит presence', async () => {
     const TAB = 20;
     forgetTab(TAB); __clearTabs();
+    __setTabUrl(TAB, 'https://jut.su/1.html');
     onVideoPresence(TAB, 5, true); // presence старого документа
     const { s } = connectedSession(TAB, [rp(1, { isHost: true }), rp(2)], 2);
     s.pageUrl = 'https://jut.su/1.html';
@@ -272,8 +277,8 @@ describe('applyRemoteNav (side effects)', () => {
     const TAB = 25;
     forgetTab(TAB); __clearTabs();
     onVideoPresence(TAB, 7, true); // видео/островок живого документа
-    __setTabUrl(TAB, 'https://jut.su/2.html'); // реальный URL вкладки совпадёт с NAV
     const { s } = connectedSession(TAB, [rp(1, { isHost: true }), rp(2)], 2);
+    __setTabUrl(TAB, 'https://jut.su/2.html'); // реальный URL вкладки совпадёт с NAV
     s.pageUrl = 'https://jut.su/1.html'; // baseline отстал (новичок только вошёл)
     s.frameId = 7;
     s.lastSync = { action: 'play', currentTime: 10 };
@@ -376,13 +381,13 @@ describe('onMediaSig (side effects)', () => {
     expect(s.mediaSig).toBe('kodik|e=1'); // baseline не двигаем при блоке
   });
 
-  it('page- и player-навигация не глушат друг друга (раздельные окна отправки)', () => {
+  it('page- и player-навигация не глушат друг друга (раздельные окна отправки)', async () => {
     const { s } = connectedSession(34, [rp(1, { isHost: true }), rp(2)], 1); // мы host
     s.pageUrl = 'https://jut.su/1.html';
     s.mediaSig = 'kodik|e=1';
     onNavReport(s, 'https://jut.su/1.html'); // ре-репорт своей страницы (lastNavSentAt не ставится — ignore)
     // Встречная смена серии от партнёра: НЕ должна попасть под конфликт page-навигации.
-    applyRemoteNav(s, { type: 'NAV', scope: 'player', sig: 'kodik|e=5', ts: 1, from: 2 });
+    await applyRemoteNav(s, { type: 'NAV', scope: 'player', sig: 'kodik|e=5', ts: 1, from: 2 });
     // мы host → onIncomingNavDecision вернёт ignore при конфликте; но конфликта нет
     // (lastSigSentAt=0), так что применяем.
     expect(s.expectedSig).toBe('kodik|e=5');
@@ -425,19 +430,19 @@ describe('onMediaApplyFailed (side effects)', () => {
     s.expectedSig = 'kodik|s=1|e=5|t=10';
     s.expectedSigAt = Date.now();
     onMediaApplyFailed(s, 'kodik|s=1|e=5|t=197'); // наш реальный выбор (Студийная Банда)
-    expect(s.expectedSig).toBeNull();                  // expected снят; contentMismatch отдельно блокирует STATE/BEAT
+    expect(s.expectedSig).toBeNull();                  // STATE/BEAT снова применяются
     expect(s.mediaSig).toBe('kodik|s=1|e=5|t=197');    // baseline = правда
     expect(sent.find((m) => (m as { type: string }).type === 'NAV')).toBeUndefined(); // комнату не откатываем
   });
 
-  it('actualSig=null: содержимое неизвестно, синхрон времени приостановлен', () => {
+  it('actualSig=null (плеер не готов): луп-гард снят, baseline не трогаем', () => {
     const { s } = connectedSession(37, [rp(1, { isHost: true }), rp(2)], 2);
     s.mediaSig = 'kodik|t=10';
     s.expectedSig = 'kodik|t=10';
     s.expectedSigAt = Date.now();
     onMediaApplyFailed(s, null);
     expect(s.expectedSig).toBeNull();
-    expect(s.mediaSig).toBe(''); // без actualSig baseline неизвестен
+    expect(s.mediaSig).toBe('kodik|t=10'); // без actualSig baseline остаётся как есть
   });
 
   it('expectedSig уже снят (null): сигнал игнорируется целиком', () => {

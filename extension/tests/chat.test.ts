@@ -1,53 +1,14 @@
-import browser from '../src/shared/browser';
-import { getSession, allSessions, forgetSession } from '../src/background/state';
-import { parseWire } from '../src/shared/protocol';
-// Юнит-тесты чата (Фаза 0.7.0), чистые функции — ни браузера, ни WS.
-//   quick-messages.ts → каталог быстрых сообщений (коды/автопауза/поиск)
-//   background/chat.ts → appendChat (кап лога), canSendChat (антиспам-кулдаун)
-//   overlay-roster.ts  → peersLabel (русская плюрализация «участник(а/ов)»)
+// Chat history retention and send throttling.
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import {
-  QUICK_MESSAGES,
-  quickMessageByCode,
-  CHAT_COOLDOWN_MS,
-  CHAT_LOG_MAX,
-} from '../src/shared/quick-messages';
-import { appendChat, canSendChat, onSendTextMessage, onSendQuickMessage } from '../src/background/chat';
-import { peersLabel } from '../src/content/overlay-roster';
+import { describe, it, expect } from 'vitest';
+import { CHAT_COOLDOWN_MS, CHAT_LOG_MAX } from '../src/shared/chat';
+import { appendChat, canSendChat, onSendChatMessage, onRemoteChat } from '../src/background/chat';
+import { createSession } from '../src/background/state';
 import type { ChatEntry } from '../src/shared/messages';
 
 function entry(over: Partial<ChatEntry> = {}): ChatEntry {
-  return { code: 'like', name: 'A', self: false, ts: 0, ...over };
+  return { text: 'Hello', name: 'A', self: false, ts: 0, ...over };
 }
-
-describe('quick-messages catalog', () => {
-  it('holds exactly 8 messages', () => {
-    expect(QUICK_MESSAGES).toHaveLength(8);
-  });
-
-  it('has unique codes', () => {
-    const codes = QUICK_MESSAGES.map((m) => m.code);
-    expect(new Set(codes).size).toBe(codes.length);
-  });
-
-  it('every message has a non-empty emoji and text', () => {
-    for (const m of QUICK_MESSAGES) {
-      expect(m.emoji.length).toBeGreaterThan(0);
-      expect(m.text.length).toBeGreaterThan(0);
-    }
-  });
-
-  it('marks exactly the three brb-* messages as autoPause', () => {
-    const paused = QUICK_MESSAGES.filter((m) => m.autoPause).map((m) => m.code).sort();
-    expect(paused).toEqual(['brb-5min', 'brb-away', 'brb-sec']);
-  });
-
-  it('resolves a known code, undefined for unknown (forward-compat)', () => {
-    expect(quickMessageByCode('brb-sec')?.text).toBe('Секундочку!');
-    expect(quickMessageByCode('nope')).toBeUndefined();
-  });
-});
 
 describe('appendChat — capped log', () => {
   it('appends within the cap', () => {
@@ -82,61 +43,41 @@ describe('canSendChat — cooldown boundary', () => {
   });
 });
 
-describe('peersLabel — Russian pluralization', () => {
-  it.each([
-    [1, '1 участник'],
-    [2, '2 участника'],
-    [5, '5 участников'],
-    [11, '11 участников'],
-    [21, '21 участник'],
-    [22, '22 участника'],
-    [25, '25 участников'],
-  ])('%i → %s', (n, label) => {
-    expect(peersLabel(n)).toBe(label);
-  });
-});
 
 
-describe('chat send lifecycle', () => {
-  beforeEach(() => { for (const s of allSessions()) forgetSession(s.tabId); vi.useFakeTimers(); vi.setSystemTime(1000000); });
-  afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
-  function session() {
-    const s = getSession(99); s.connected = true; s.ws = {send:vi.fn()} as unknown as WebSocket; s.deviceName = 'A'; return s;
-  }
-  it('sends literal text up to 200 characters and records a single local copy', () => {
-    const s = session(), text = '<img src=x onerror=alert(1)>'.padEnd(200, 'я');
-    expect(onSendTextMessage(s,text)).toEqual({ok:true});
-    expect(s.ws!.send).toHaveBeenCalledWith(JSON.stringify({type:'CHAT',text,ts:Date.now()}));
-    expect(s.chatLog).toEqual([{text,ts:Date.now(),self:true,name:'A'}]);
+describe('room chat delivery', () => {
+  it('requires a connected session and valid bounded text', () => {
+    const s = createSession(1);
+    expect(onSendChatMessage(s, 'hello')).toEqual({ ok: false, error: 'chat-disconnected' });
+    s.connected = true;
+    expect(onSendChatMessage(s, '  ').error).toBe('chat-empty');
+    expect(onSendChatMessage(s, 'x'.repeat(201)).error).toBe('chat-too-long');
+    expect(s.chatLog).toEqual([]);
   });
-  it('rejects empty, whitespace, overlong and invalid text without changing cooldown or log', () => {
-    const s = session();
-    for (const text of ['', '   ', 'я'.repeat(201), null]) expect(onSendTextMessage(s,text as string).ok).toBe(false);
-    expect(s.ws!.send).not.toHaveBeenCalled(); expect(s.chatLog).toEqual([]); expect(s.lastChatSentAt).toBe(0);
-    expect(parseWire({type:'CHAT',text:'  ',ts:1})).toBeNull();
-    expect(parseWire({type:'CHAT',code:'',ts:1})).toBeNull();
+  it('echoes only successfully sent text, then enforces cooldown', () => {
+    const s = createSession(1);
+    s.connected = true;
+    const sent: string[] = [];
+    s.ws = { send: (raw: string) => sent.push(raw) } as WebSocket;
+    expect(onSendChatMessage(s, '  hello  ')).toEqual({ ok: true });
+    expect(JSON.parse(sent[0])).toMatchObject({ type: 'CHAT', text: 'hello' });
+    expect(s.chatLog[0]).toMatchObject({ text: 'hello', self: true });
+    expect(onSendChatMessage(s, 'again').error).toBe('chat-cooldown');
+    expect(sent).toHaveLength(1);
   });
-  it('shares one cooldown between text and wheel messages', () => {
-    const s = session(); expect(onSendTextMessage(s,'Hi').ok).toBe(true);
-    expect(onSendQuickMessage(s,'lol').ok).toBe(false);
-    vi.advanceTimersByTime(1000); expect(onSendQuickMessage(s,'lol').ok).toBe(true);
+  it('does not echo failed socket writes', () => {
+    const s = createSession(1);
+    s.connected = true;
+    s.ws = { send: () => { throw new Error('closed'); } } as unknown as WebSocket;
+    expect(onSendChatMessage(s, 'hello').error).toBe('chat-send-failed');
+    expect(s.chatLog).toHaveLength(0);
+    expect(s.lastChatSentAt).toBe(0);
   });
-  it('keeps failed sends out of the log and allows immediate retry', () => {
-    const s = session(); vi.mocked(s.ws!.send).mockImplementationOnce(() => {throw new Error();});
-    expect(onSendTextMessage(s,'Retry').ok).toBe(false); expect(s.chatLog).toEqual([]);
-    expect(onSendTextMessage(s,'Retry').ok).toBe(true);
-  });
-  it('wheel auto-pause is safe during buffering or advertising and preserves positions', () => {
-    const s = session(); const send = vi.spyOn(browser.tabs,'sendMessage');
-    expect(onSendQuickMessage(s,'brb-sec').ok).toBe(true);
-    const sent = vi.mocked(s.ws!.send).mock.calls.map(([raw]) => JSON.parse(String(raw)));
-    expect(sent.map(m => m.type)).toEqual(['CHAT','STATE']);
-    expect(sent[1]).toMatchObject({action:'pause',pauseOnly:true,paused:true});
-    expect(send).toHaveBeenCalledWith(99,expect.objectContaining({kind:'apply',pauseOnly:true}),{frameId:0});
-  });
-  it('solo quick messages pause only the local player', () => {
-    const s = session(); s.detached = true;
-    expect(onSendQuickMessage(s,'brb-away').ok).toBe(true);
-    expect(vi.mocked(s.ws!.send).mock.calls.map(([raw]) => JSON.parse(String(raw)).type)).toEqual(['CHAT']);
+  it('stamps received messages locally and allows solo peers to chat', () => {
+    const s = createSession(1);
+    s.detached = true;
+    onRemoteChat(s, { type: 'CHAT', text: 'hello', ts: -1 });
+    expect(s.chatLog[0]).toMatchObject({ text: 'hello', self: false });
+    expect(s.chatLog[0].ts).toBeGreaterThan(0);
   });
 });

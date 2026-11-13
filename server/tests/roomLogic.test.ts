@@ -234,7 +234,7 @@ describe('decide — relay decision', () => {
   });
 
   it('broadcasts CHAT from anyone, including detached and non-controller peers in a room of 5', () => {
-    const chat = { type: 'CHAT', code: 'brb-sec', ts: 1 } as WireMessage;
+    const chat = { type: 'CHAT', text: 'Be right back', ts: 1 } as WireMessage;
     // guest (plain, non-host, no control) in a room of 5 — no rights gate for chat.
     expect(decide(chat, peer(4), 5)).toEqual({ kind: 'broadcast', inject: true });
     // detached solo viewer still chats.

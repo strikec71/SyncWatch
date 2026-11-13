@@ -1,57 +1,48 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { tr, setLanguage, getLanguage, resolveLanguage, normalizeLanguage, onLanguageChange, localizeError } from '../src/shared/i18n';
-import { ENGLISH } from '../src/shared/translations';
-import { quickMessageByCode } from '../src/shared/quick-messages';
-import { peersLabel } from '../src/content/overlay-roster';
-import browser from '../src/shared/browser';
-import { loadSettings, updateSettings } from '../src/shared/settings';
-
-afterEach(() => { vi.restoreAllMocks(); setLanguage('ru'); });
-describe('language selection and translation', () => {
-  it('uses English for unsupported browsers and Russian for Russian browser variants', () => {
-    expect(resolveLanguage('system', 'fr-FR')).toBe('en');
-    expect(resolveLanguage('system', 'en-US')).toBe('en');
-    expect(resolveLanguage('system', 'ru-KZ')).toBe('ru');
-    expect(resolveLanguage('en', 'ru-RU')).toBe('en');
-    expect(normalizeLanguage('unsafe')).toBe('system');
-  });
-  it('preserves interpolation slots in every English translation', () => {
-    for (const [source, english] of Object.entries(ENGLISH)) {
-      expect(english.trim(), source).not.toBe('');
-      expect(english.match(/\{\d+\}/g)?.sort() ?? [], source).toEqual(source.match(/\{\d+\}/g)?.sort() ?? []);
-      expect(english, source).not.toMatch(/[А-Яа-яЁё]/);
+import { afterEach, describe, expect, it } from 'vitest';
+import { DICTIONARIES } from '../src/shared/locale-data';
+import { LANGUAGES, getLanguage, setLanguage, t, translate, translateNotice, normalizeLanguage, languageDirection } from '../src/shared/i18n';
+const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map(match => match[1]).sort();
+afterEach(() => setLanguage('en'));
+describe('complete runtime localization', () => {
+  it.each(LANGUAGES)('$code has every nonempty key and exactly the source placeholders', ({ code }) => {
+    const dictionary = DICTIONARIES[code];
+    expect(Object.keys(dictionary).sort()).toEqual(Object.keys(DICTIONARIES.en).sort());
+    for (const key of Object.keys(DICTIONARIES.en) as Array<keyof typeof dictionary>) {
+      expect(dictionary[key].trim(), `${code}.${key}`).not.toBe('');
+      expect(placeholders(dictionary[key]), `${code}.${key}`).toEqual(placeholders(DICTIONARIES.en[key]));
+      expect(dictionary[key], `${code}.${key}`).not.toMatch(/\b(?:TODO|TRANSLATE|FIXME)\b/);
     }
+    expect(Array.from(dictionary.extensionDescription).length).toBeLessThanOrEqual(132);
   });
-  it('changes quick phrases and participant plurals at render time', () => {
-    setLanguage('en'); expect(quickMessageByCode('like')?.text).toBe('Nice!');
-    expect(peersLabel(1)).toBe('1 participant'); expect(peersLabel(3)).toBe('3 participants');
-    setLanguage('ru'); expect(quickMessageByCode('like')?.text).toBe('Класс!'); expect(peersLabel(3)).toBe('3 участника');
+  it.each(LANGUAGES)('$code translates UI and dynamic legacy notices with participant names preserved', ({ code }) => {
+    setLanguage(code);
+    expect(getLanguage()).toBe(code);
+    expect(t('settings')).toBe(DICTIONARIES[code].settings);
+    const name = '李明 / ليلى';
+    expect(translateNotice(`${name} подключился(-ась)`)).toBe(t('participantJoined', { name }));
+    expect(translateNotice('Подключено к комнате «Movie_2»')).toBe(t('joinedRoom', { room: 'Movie_2' }));
+    expect(translateNotice('Соединение зависло — переподключаюсь…')).toBe(t('interrupted'));
+    expect(t('RELAY_NOT_APPROVED')).toBe(t('relayNotApproved'));
+    expect(translateNotice('This is arbitrary chat content')).toBe('This is arbitrary chat content');
   });
-  it('never translates interpolated names, room codes or chat content', () => {
-    setLanguage('en');
-    const name = '<b>Комната {0}</b>';
-    expect(tr`${name} просит управление`).toBe(name + ' is requesting control');
-    expect(tr('Комната')).toBe('Room');
+  it('localizes multiline and unnamed peer notices without leaking the internal Russian template', () => {
+    setLanguage('ja');
+    expect(translateNotice('A\nB подключился(-ась)')).toBe(t('participantJoined', { name: 'A\nB' }));
+    expect(translateNotice(' подключился(-ась)')).toBe(t('participantJoined', { name: t('participant') }));
+    expect(translate('en','participantSeek',{name:'A',time:0})).toContain('\u20680\u2069');
   });
-  it('notifies once per effective language change and unsubscribes', () => {
-    setLanguage('ru'); const listener = vi.fn(); const stop = onLanguageChange(listener);
-    setLanguage('en'); setLanguage('en'); expect(listener).toHaveBeenCalledTimes(1);
-    stop(); setLanguage('ru'); expect(listener).toHaveBeenCalledTimes(1);
+  it('keeps explicit translations independent for concurrent server/background consumers', () => {
+    setLanguage('ru');
+    expect(translate('de','settings')).toBe(DICTIONARIES.de.settings);
+    expect(getLanguage()).toBe('ru');
+    expect(translate('en','__proto__')).toBe('__proto__');
+    expect(translate('en','missing-key')).toBe('missing-key');
   });
-  it('relocalizes stored connection errors while preserving unknown server details', () => {
-    setLanguage('en');
-    expect(localizeError('Комната заполнена (максимум 10 участников)')).toBe('Room full (up to 10 participants)');
-    expect(localizeError('Сервер отклонил подключение: <raw reason>')).toBe('Server rejected the connection: <raw reason>');
-    setLanguage('ru'); expect(localizeError('Room full (up to 10 participants)')).toBe('Комната заполнена (максимум 10 участников)');
-  });
-  it('migrates existing settings and saves language without replacing connection or appearance', async () => {
-    let settings = {serverUrl:'wss://relay.test',room:'my-room',deviceName:'Комната',uiAccent:'ocean'};
-    vi.spyOn(browser.storage.local, 'get').mockImplementation(async () => ({ settings }));
-    vi.spyOn(browser.storage.local, 'set').mockImplementation(async (data: {settings: typeof settings}) => { settings=data.settings; });
-    expect((await loadSettings()).language).toBe('system');
-    const next = await updateSettings({language:'en'});
-    expect(next).toMatchObject({language:'en',...settings,serverUrl:'wss://relay.test',room:'my-room',uiAccent:'ocean'});
-    expect(getLanguage()).toBe('en');
-    expect((await loadSettings()).language).toBe('en');
+  it('isolates dynamic values and handles RTL without changing the saved locale', () => {
+    expect(normalizeLanguage('ar')).toBe('ar');
+    expect(languageDirection('ar')).toBe('rtl');
+    expect(languageDirection('zh-TW')).toBe('ltr');
+    expect(normalizeLanguage('xx')).toBe('en');
+    expect(translate('ar','paused',{name:'Alice'})).toContain('\u2068Alice\u2069');
   });
 });

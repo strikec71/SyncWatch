@@ -1,16 +1,12 @@
-import { tr } from '../shared/i18n';
 // WebSocket-жизнецикл хаба ПО ВКЛАДКАМ: connect/disconnect на конкретную `Session`,
 // hardened reconnect (backoff с джиттером в самой сессии), dead-socket watchdog, onWire.
 // Zombie-gate инвариант сохранён: КАЖДЫЙ обработчик сокета гейтится `s.ws !== ws`.
 // Аларм-тики (keepalive/reconnect) итерируют все сессии — их гоняет index.ts.
 
 import browser from '../shared/browser';
-import { normalizeServerUrl } from '../shared/validation';
-import { validRoom } from '../shared/protocol';
-import { checkUpdates } from './notifier';
-import { queryVideoAvailable } from './presence';
-import { persistSessions } from './persistence';
 import { loadSettings, ensureDeviceName } from '../shared/settings';
+import { isValidRoomCode, normalizeRoomCode } from '../shared/room-code';
+import { normalizeRelayUrl, normalizeNavigationUrl } from '../shared/security';
 import { parseWire } from '../shared/protocol';
 import type {
   StateMessage,
@@ -66,90 +62,121 @@ export async function connect(
   s: Session,
   room: string,
   serverUrl?: string,
+  approvedPageUrl?: string,
 ): Promise<{ ok: boolean; error?: string }> {
-  const generation = ++s.connectGeneration;
+  const epoch = ++s.connectEpoch;
   const settings = await loadSettings();
-  if (generation !== s.connectGeneration) return { ok: false, error: tr('Подключение отменено') };
-  const useRoom = (room || s.room).trim();
-  const useServer = normalizeServerUrl(serverUrl || s.serverUrl || settings.serverUrl);
-  if (!validRoom(useRoom)) return { ok: false, error: tr('Код комнаты: 1–128 латинских букв, цифр, дефисов или _') };
-  if (!useServer) return { ok: false, error: tr('Укажите корректный wss:// сервер (ws:// — только localhost)') };
-
-  if (s.room !== useRoom || s.serverUrl !== useServer) { s.chatLog = []; s.chatDraft = ''; s.lastChatSentAt = 0; s.navigationOrigin = ''; s.expectedNav = null; s.expectedSig = null; s.mismatchSig = null; }
-  teardownSocket(s); // тихо снимаем старый сокет, не трогая backoff/intentionalClose
-
+  if (s.connectEpoch !== epoch) return { ok: false, error: 'CONNECT_CANCELLED' };
+  const useRoom = typeof room === 'string' ? normalizeRoomCode(room) : '';
+  const fail = (error: string) => {
+    if (!s.connected) { s.connectionState = 'error'; s.error = error; notifyPopup(s); }
+    return { ok: false, error };
+  };
+  if (serverUrl !== undefined && typeof serverUrl !== 'string') return fail('SERVER_INVALID');
+  const requestedRelay = serverUrl ?? (s.serverUrl || settings.serverUrl);
+  if (!isValidRoomCode(useRoom)) return fail('ROOM_INVALID');
+  if (!requestedRelay) return fail('SERVER_REQUIRED');
+  const useServer = normalizeRelayUrl(requestedRelay);
+  if (!useServer) return fail('SERVER_INVALID');
+  const trusted = (settings as typeof settings & { trustedRelayUrls?: string[] }).trustedRelayUrls ?? [];
+  const approvedRelays = new Set([settings.serverUrl, ...trusted].map(normalizeRelayUrl).filter(Boolean));
+  if (!approvedRelays.has(useServer)) return fail('RELAY_NOT_APPROVED');
   const name = await ensureDeviceName();
-  if (generation !== s.connectGeneration) return { ok: false, error: tr('Подключение отменено') };
-  s.deviceName = name;
+  if (s.connectEpoch !== epoch) return { ok: false, error: 'CONNECT_CANCELLED' };
+  teardownSocket(s);
+  s.deviceName = name.slice(0, 80);
   s.autoConnect = settings.autoConnect;
   s.intentionalClose = false;
-  s.idleClosed = false; // явное/авто-подключение снимает idle-состояние
+  s.idleClosed = false;
   s.driftThreshold = settings.driftThreshold;
-  s.room = useRoom; s.serverUrl = useServer;
-  if (s.pageUrl && queryVideoAvailable(s.tabId)) s.navigationOrigin = new URL(s.pageUrl).origin;
-  s.phase = 'connecting'; s.error = ''; s.revision = -1; s.contentMismatch = false;
-  void persistSessions().catch(() => {});
-
+  s.room = useRoom;
+  s.serverUrl = useServer;
+  if (approvedPageUrl !== undefined) {
+    const page = normalizeNavigationUrl(approvedPageUrl);
+    s.approvedOrigin = page ? new URL(page).origin : '';
+    s.navSuspended = page === null;
+    s.pageUrl = page ?? '';
+    s.expectedNav = null;
+    s.expectedSig = null;
+    s.lastNavSentAt = 0;
+    s.lastSigSentAt = 0;
+    s.lastLeftUrl = '';
+  }
+  s.error = undefined;
+  s.connectionState = s.reconnectAttempt > 0 ? 'reconnecting' : 'connecting';
+  notifyPopup(s);
   const url = `${useServer}/room/${encodeURIComponent(useRoom)}`;
 
   try {
     const ws = new WebSocket(url);
     s.ws = ws;
+    const openTimeout = setTimeout(() => {
+      if (s.ws === ws && !s.connected) onSocketDown(s);
+    }, 12000);
 
     // Zombie-gate: события устаревшего сокета (заменённого в connect/реконнекте) НЕ
     // должны трогать сессию, кормить onWire или планировать реконнект. Иначе поздний
     // close старого сокета обнулит s.ws нового → «сокет-зомби» (приём жив, отправка мертва).
     ws.addEventListener('open', () => {
       if (s.ws !== ws) return;
+      clearTimeout(openTimeout);
       s.connected = true;
+      s.connectionState = 'connected';
+      s.error = undefined;
       s.lastRecvAt = Date.now();
       s.lastActivityAt = Date.now(); // отсчёт простоя идёт от подключения, даже без единого события
-      // Backoff is reset only after ROSTER confirms JOIN.
+      s.reconnectAttempt = 0; // успешное соединение сбрасывает backoff
       sendWire(s, { type: 'JOIN', room: useRoom, name: s.deviceName });
       if (s.detached) sendWire(s, { type: 'MODE', detached: true }); // соло переживает реконнект
-      browser.alarms.create(KEEPALIVE_ALARM, { periodInMinutes: 0.5 }); // keepalive; браузер клампит к минимуму (Chrome ~30с, FF ~60с)
-      notifyEvent(s, tr`Соединяемся с комнатой «${useRoom}»…`);
+      browser.alarms.create(KEEPALIVE_ALARM, { periodInMinutes: 0.4 }); // keepalive; браузер клампит к минимуму (Chrome ~30с, FF ~60с)
+      notifyEvent(s, `Подключено к комнате «${useRoom}»`);
       notifyPopup(s);
     });
     ws.addEventListener('message', (evt) => { if (s.ws === ws) onWire(s, evt.data); });
     ws.addEventListener('close', (event) => {
+      clearTimeout(openTimeout);
       if (s.ws !== ws) return;
-      if ([1008, 1009, 1013].includes(event.code)) {
-        s.intentionalClose = true; cancelReconnect(s); teardownSocket(s);
-        s.phase = 'error'; s.error = event.code === 1013 ? tr('Комната заполнена (максимум 10 участников)') : tr('Сервер отклонил подключение: ') + event.reason;
-        void persistSessions().catch(() => {}); notifyPopup(s); return;
+      if (event.code === 1013 && event.reason === 'room full') {
+        // Capacity requires a deliberate retry; timer/alarm retries cannot make room.
+        s.connectEpoch++;
+        s.intentionalClose = true;
+        cancelReconnect(s);
+        teardownSocket(s);
+        s.connectionState = 'error';
+        s.error = 'ROOM_FULL';
+        notifyEvent(s, 'ROOM_FULL');
+        notifyPopup(s);
+        return;
       }
       onSocketDown(s);
     });
-    ws.addEventListener('error', () => { if (s.ws === ws) onSocketDown(s); });
+    ws.addEventListener('error', () => { clearTimeout(openTimeout); if (s.ws === ws) onSocketDown(s); });
 
-    s.openTimer = setTimeout(() => { if (s.ws === ws && s.phase !== 'joined') onSocketDown(s); }, 15000);
-    notifyPopup(s);
     return { ok: true };
   } catch (e) {
-    s.phase = 'error'; s.error = String(e); notifyPopup(s);
-    return { ok: false, error: String(e) };
+    teardownSocket(s);
+    return fail('CONNECT_FAILED');
   }
 }
 
 /** Пользователь отключил вкладку: реконнекта нет, backoff сброшен, сокет снят. */
 export function disconnect(s: Session): void {
-  ++s.connectGeneration;
+  s.connectEpoch++;
   s.intentionalClose = true;
   cancelReconnect(s);
   teardownSocket(s);
-  s.phase = 'disconnected';
-  void persistSessions().catch(() => {});
 }
 
 /** Снять текущий сокет и связанное состояние сессии. НЕ трогает backoff/intentionalClose. */
 function teardownSocket(s: Session): void {
-  if (s.openTimer != null) { clearTimeout(s.openTimer); s.openTimer = null; }
-  if (s.ws) {
-    try { s.ws.close(); } catch { /* already closed */ }
+  const previous = s.ws;
+  s.ws = null; // invalidate handlers before close, even if a socket dispatches synchronously
+  if (previous) {
+    try { previous.close(); } catch { /* already closed */ }
   }
-  s.ws = null;
-  s.connected = false; s.phase = 'disconnected';
+  s.connected = false;
+  s.connectionState = 'disconnected';
+  s.error = undefined;
   s.myConnId = -1;
   s.roster.clear();
   clearBlocks(s); // сброс per-peer блоков + гашение баннера
@@ -158,10 +185,14 @@ function teardownSocket(s: Session): void {
 
 /** Сокет упал (close/error/watchdog): снимаем и, если уместно, реконнектим. */
 function onSocketDown(s: Session): void {
-  if (!s.intentionalClose) notifyEvent(s, s.autoConnect ? tr('Соединение потеряно — переподключаюсь…') : tr('Соединение потеряно'));
+  if (!s.intentionalClose) notifyEvent(s, 'Соединение потеряно — переподключаюсь…');
   teardownSocket(s);
-  s.phase = s.autoConnect && !s.intentionalClose ? 'retrying' : 'disconnected'; notifyPopup(s);
   scheduleReconnect(s);
+  if (!s.intentionalClose) {
+    s.connectionState = s.autoConnect ? 'reconnecting' : 'error';
+    s.error = 'CONNECTION_LOST';
+    notifyPopup(s);
+  }
 }
 
 function scheduleReconnect(s: Session): void {
@@ -209,7 +240,7 @@ export function reconnectTick(s: Session): void {
     idleClosed: s.idleClosed,
   });
   if (decision === 'wait') return;      // SW жив, setTimeout дожмёт сам
-  if (decision === 'connect' && s.phase !== 'connecting') void connect(s, s.room); // connect() сам снимет полу-открытый сокет
+  if (decision === 'connect') void connect(s, s.room); // connect() сам снимет полу-открытый сокет
   // 'clear' — этой сессии реконнект не нужен; аларм гасит index.ts, когда он не нужен НИКОМУ.
 }
 
@@ -226,7 +257,7 @@ export function cancelReconnect(s: Session): void {
 export function checkWatchdog(s: Session): void {
   if (!s.connected || !s.ws) return;
   if (Date.now() - s.lastRecvAt > WATCHDOG_SILENCE_MS) {
-    notifyEvent(s, tr('Соединение зависло — переподключаюсь…'));
+    notifyEvent(s, 'Соединение зависло — переподключаюсь…');
     onSocketDown(s);
   }
 }
@@ -243,13 +274,12 @@ export function checkIdle(s: Session): void {
     now: Date.now(),
     idleMs: IDLE_DISCONNECT_MS,
   })) return;
-  notifyEvent(s, tr('Простой дольше 6 ч — соединение приостановлено, продолжится при просмотре'));
+  notifyEvent(s, 'Простой дольше 6 ч — соединение приостановлено, продолжится при просмотре');
   // idle-закрытие (НЕ ручное): intentionalClose НЕ ставим, реконнект по таймеру не планируем.
   // Сокет рвём (экономим трафик); вернёмся автоматически при первой активности (maybeResume).
   s.idleClosed = true;
-  void persistSessions().catch(() => {});
   cancelReconnect(s); // снять возможный отложенный таймер — не реконнектить по расписанию
-  teardownSocket(s); s.phase = 'idle'; notifyPopup(s); // close()→'close' придёт уже с s.ws===null (zombie-gate) → onSocketDown не сработает
+  teardownSocket(s);  // close()→'close' придёт уже с s.ws===null (zombie-gate) → onSocketDown не сработает
 }
 
 /** Реальная активность просмотра после idle-закрытия → бесшовно переподключаемся.
@@ -269,9 +299,6 @@ function onWire(s: Session, raw: unknown): void {
 
   switch (msg.type) {
     case 'ROSTER':
-      if (s.openTimer != null) { clearTimeout(s.openTimer); s.openTimer = null; }
-      s.phase = 'joined'; s.reconnectAttempt = 0;
-      void checkUpdates(s);
       applyRoster(s, msg as RosterMessage);
       break;
     case 'STATE':
@@ -287,7 +314,6 @@ function onWire(s: Session, raw: unknown): void {
       onRemoteBeat(s, msg as BeatMessage);
       break;
     case 'NAV':
-      if (msg.revision !== undefined) { if (msg.revision < s.revision) return; s.revision = msg.revision; }
       void applyRemoteNav(s, msg as NavMessage);
       break;
     case 'CHAT':

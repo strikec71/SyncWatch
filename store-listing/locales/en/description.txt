@@ -1,0 +1,28 @@
+Watch videos together: synchronized playback for up to 10 people.
+
+Keep play, pause, seeking and playback speed synchronized. Watch solo when you need independent playback, then return to sync without leaving the room or chat.
+
+Keep room controls, participants and chat in one panel. In fullscreen, the panels move to the edges of the video. Incoming messages can also appear as fading text above the subtitle area.
+
+Get started
+1. Open the same accessible video with the extension installed in each participant’s browser.
+2. Choose Create room, then Invite. Creating a room connects you automatically.
+3. Open the invitation in the second browser and approve its relay in Settings. The default relay is included; no SyncWatch account or server setup is required.
+
+Works with compatible HTML video players. Each participant needs their own access to the video, including any required subscription. SyncWatch does not provide video, bypass access restrictions or guarantee support for every site. Click Play if the site blocks autoplay.
+
+Data sent to your room
+• The room code and your chosen display name.
+• Playback commands, position, speed, and buffering or advertising status.
+• The video page URL and the selected episode or audio track, when supported.
+• Chat messages of up to 200 characters.
+• A temporary connection identifier, assigned for each connection.
+
+The relay sends this information to other participants in the same room. The default relay runs on Cloudflare Workers. You can also choose a different trusted relay in Settings or approve one from an invitation. The relay can read room messages; they are not end-to-end encrypted.
+
+SyncWatch has no account system, advertising, analytics or tracking scripts. It does not sell your data. Choose a display name and chat content you are comfortable sharing with everyone in your room.
+
+Privacy policy: https://syncwatch-signal.strikec71.workers.dev/privacy?lang=en
+
+https://github.com/strikec71/SyncWatch
+https://github.com/strikec71/SyncWatch/issues

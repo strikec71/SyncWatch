@@ -1,4 +1,11 @@
 {
-  "extensionDescription": { "message": "Watch videos together: sync playback, chat and stay connected with up to 10 friends." },
-  "actionTitle": { "message": "SyncWatch — show or hide panel" }
+  "extensionName": {
+    "message": "SyncWatch"
+  },
+  "extensionDescription": {
+    "message": "Watch videos together: synchronized playback for up to 10 people."
+  },
+  "actionTitle": {
+    "message": "SyncWatch — show/hide panel"
+  }
 }

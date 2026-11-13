@@ -27,9 +27,9 @@ describe('parseWire — round-trip of valid messages', () => {
     { type: 'NAV', scope: 'player', sig: 'kodik|s=1|e=5|t=610', ts: 100 },
     { type: 'REQUEST_CONTROL' },
     { type: 'REQUEST_CONTROL', from: 3 },
-    { type: 'CHAT', code: 'brb-sec', ts: 100 },
+    { type: 'CHAT', text: 'Be right back', ts: 100 },
     { type: 'CHAT', text: 'привет', ts: 100 },
-    { type: 'CHAT', code: 'lol', text: 'ха', ts: 100, from: 3 },
+    { type: 'CHAT', text: 'ха', ts: 100, from: 3 },
     { type: 'PING', ts: 13 },
     {
       type: 'ROSTER',
@@ -149,7 +149,7 @@ describe('parseWire — rejects malformed input', () => {
     expect(parseWire({ type: 'NAV', scope: 'page', url: 'https://a', ts: 1, from: 2.7 })).toBeNull();
   });
 
-  it('rejects CHAT with neither code nor text', () => {
+  it('rejects CHAT without text', () => {
     expect(parseWire(JSON.stringify({ type: 'CHAT', ts: 1 }))).toBeNull();
   });
 
@@ -158,20 +158,20 @@ describe('parseWire — rejects malformed input', () => {
     expect(parseWire({ type: 'CHAT', code: 'x', ts: NaN })).toBeNull();
   });
 
-  it('rejects CHAT with a code over 32 chars or text over 200 chars', () => {
+  it('rejects code-only CHAT and text over 200 chars', () => {
     expect(parseWire(JSON.stringify({ type: 'CHAT', code: 'x'.repeat(33), ts: 1 }))).toBeNull();
     expect(parseWire(JSON.stringify({ type: 'CHAT', text: 'y'.repeat(201), ts: 1 }))).toBeNull();
   });
 
-  it('rejects CHAT with a non-string code/text or non-integer from', () => {
+  it('rejects CHAT with invalid text or non-integer from', () => {
     expect(parseWire(JSON.stringify({ type: 'CHAT', code: 42, ts: 1 }))).toBeNull();
     expect(parseWire(JSON.stringify({ type: 'CHAT', text: 42, ts: 1 }))).toBeNull();
     expect(parseWire({ type: 'CHAT', code: 'x', ts: 1, from: 1.5 })).toBeNull();
   });
 
-  it('passes a valid CHAT code/text at the length boundary and keeps from', () => {
+  it('passes CHAT text at the length boundary and strips legacy code', () => {
     const ok = parseWire(JSON.stringify({ type: 'CHAT', code: 'x'.repeat(32), text: 'y'.repeat(200), ts: 1, from: 4 }));
-    expect(ok).toEqual({ type: 'CHAT', code: 'x'.repeat(32), text: 'y'.repeat(200), ts: 1, from: 4 });
+    expect(ok).toEqual({ type: 'CHAT', text: 'y'.repeat(200), ts: 1, from: 4 });
   });
 
   it('page-NAV does not carry a stray sig, player-NAV does not carry a stray url', () => {
@@ -179,5 +179,20 @@ describe('parseWire — rejects malformed input', () => {
     expect(page).not.toHaveProperty('sig');
     const player = parseWire(JSON.stringify({ type: 'NAV', scope: 'player', sig: 'ok', url: 'https://nope', ts: 1 }));
     expect(player).not.toHaveProperty('url');
+  });
+});
+
+
+describe('room and chat validation hardening', () => {
+  it.each(['', 'A'.repeat(21), 'a b', 'тест', 'ABC\n', 'a/b'])('rejects invalid JOIN room %j', (room) => {
+    expect(parseWire({ type: 'JOIN', room, name: 'A' })).toBeNull();
+  });
+  it('rejects empty/whitespace chat and strips client fields', () => {
+    expect(parseWire({ type: 'CHAT', text: '', ts: 1 })).toBeNull();
+    expect(parseWire({ type: 'CHAT', text: '  \n ', ts: 1 })).toBeNull();
+    expect(parseWire({ type: 'CHAT', text: '  hello  ', code: 'old', ts: 1 })).toEqual({ type: 'CHAT', text: 'hello', ts: 1 });
+  });
+  it('bounds raw frames before parsing', () => {
+    expect(parseWire(JSON.stringify({ type: 'PING', ts: 1, extra: 'x'.repeat(16384) }))).toBeNull();
   });
 });

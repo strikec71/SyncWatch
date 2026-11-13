@@ -1,0 +1,28 @@
+Cùng xem video: đồng bộ phát cho tối đa 10 người.
+
+Đồng bộ phát, tạm dừng, tua và tốc độ video. Chế độ xem riêng cho phép xem độc lập rồi quay lại đồng bộ mà không rời phòng hoặc cuộc trò chuyện.
+
+Ở chế độ thường, điều khiển phòng, người tham gia và trò chuyện nằm trong một bảng. Khi toàn màn hình, các bảng được bố trí ở rìa video. Tin nhắn đến cũng có thể hiện dưới dạng chữ rồi mờ dần phía trên vùng phụ đề.
+
+Cách bắt đầu
+1. Cài tiện ích trong trình duyệt của từng người và mở cùng một video mà tất cả đều có quyền truy cập.
+2. Tạo phòng rồi gửi lời mời. Khi tạo phòng, bạn sẽ tự động được kết nối.
+3. Mở lời mời trong trình duyệt thứ hai và chấp thuận máy chủ chuyển tiếp trong Cài đặt. Đã có máy chủ mặc định; không cần tài khoản SyncWatch hoặc tự cấu hình máy chủ.
+
+Hoạt động với trình phát video HTML tương thích. Mỗi người cần có quyền truy cập riêng vào video, kể cả gói đăng ký nếu được yêu cầu. SyncWatch không cung cấp video, không vượt hạn chế truy cập và không bảo đảm hỗ trợ mọi trang. Nếu tự động phát bị chặn, hãy nhấn Phát.
+
+Dữ liệu gửi đến phòng của bạn
+• Mã phòng và tên hiển thị do bạn chọn.
+• Lệnh phát, vị trí, tốc độ và trạng thái tải bộ đệm hoặc quảng cáo.
+• URL trang video và tập phim hoặc bản âm thanh đã chọn, khi được hỗ trợ.
+• Tin nhắn trò chuyện tối đa 200 ký tự.
+• Mã định danh kết nối tạm thời, được cấp cho mỗi lần kết nối.
+
+Máy chủ chuyển tiếp gửi thông tin này cho những người khác trong cùng phòng. Máy chủ chuyển tiếp mặc định chạy trên Cloudflare Workers. Bạn cũng có thể chọn máy chủ chuyển tiếp đáng tin cậy khác trong Cài đặt hoặc phê duyệt máy chủ từ lời mời. Máy chủ chuyển tiếp có thể đọc tin nhắn trong phòng; tin nhắn không được mã hóa đầu cuối.
+
+SyncWatch không có hệ thống tài khoản, quảng cáo, phân tích hay mã theo dõi. SyncWatch không bán dữ liệu của bạn. Hãy chọn tên hiển thị và nội dung trò chuyện mà bạn sẵn sàng chia sẻ với mọi người trong phòng.
+
+Chính sách quyền riêng tư: https://syncwatch-signal.strikec71.workers.dev/privacy?lang=vi
+
+https://github.com/strikec71/SyncWatch
+https://github.com/strikec71/SyncWatch/issues

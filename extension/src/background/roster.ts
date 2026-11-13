@@ -1,10 +1,9 @@
-import { tr } from '../shared/i18n';
 // Зеркало roster + агрегация центрального баннера + уведомления оверлея.
 // Roster-based (Фаза A): состояние партнёра больше не бинарно — держим карту всех
 // участников и per-peer блокирующие состояния; баннер считаем поверх ВСЕХ
 // не-detached участников (приоритет реклама > буфер > пауза), с указанием «кто».
 
-import browser from '../shared/browser';
+import { sendHudMessage } from './hud-routing';
 import type { RosterPeer, RosterMessage } from '../shared/protocol';
 import type {
   BannerMsg,
@@ -125,22 +124,13 @@ export function clearBlocks(s: Session): void {
 
 // ── Пуш баннера ──────────────────────────────────────────────────────────────
 
-export function syncHolds(s: Session): void {
-  const blocks = [...s.roster.values()].filter(p => p.id !== s.myConnId && !p.detached).map(p => s.blocks.get(p.id));
-  for (const msg of [
-    { kind: 'buffer-control', buffering: !s.detached && blocks.some(b => b?.buffer) },
-    { kind: 'ad-control', ad: !s.detached && blocks.some(b => b?.ad) },
-  ]) browser.tabs.sendMessage(s.tabId, msg, { frameId: s.frameId }).catch(() => {});
-}
-
 export function recomputeBanner(s: Session): void {
-  syncHolds(s);
   const { state, since, name } = aggregateBanner(s.blocks, s.roster, s.myConnId);
   const key = `${state}|${name}|${since}`;
   if (key === s.lastBannerKey) return;
   s.lastBannerKey = key;
-  const banner: BannerMsg = { kind: 'banner', state, since, name };
-  browser.tabs.sendMessage(s.tabId, banner, { frameId: 0 }).catch(() => { /* нет баннера */ });
+  const banner: BannerMsg = { kind: 'banner', state, since, name: name || '' };
+  sendHudMessage(s.tabId, banner);
 }
 
 // ── Применение ROSTER ─────────────────────────────────────────────────────────
@@ -153,21 +143,17 @@ export function applyRoster(s: Session, msg: RosterMessage): void {
 
   const { joined, left } = diffRoster(prev, msg.peers);
   for (const p of joined) {
-    if (p.id !== msg.self) notifyEvent(s, tr`${p.name || tr('Партнёр')} подключился(-ась)`);
+    if (p.id !== msg.self) notifyEvent(s, `${p.name || ''} подключился(-ась)`);
   }
   for (const p of left) {
-    if (p.id !== msg.self) notifyEvent(s, tr`${p.name || tr('Партнёр')} отключился(-ась)`);
+    if (p.id !== msg.self) notifyEvent(s, `${p.name || ''} отключился(-ась)`);
   }
 
   const nextMap = new Map<number, RosterPeer>(msg.peers.map((p) => [p.id, p]));
   for (const id of [...s.blocks.keys()]) {
-    if (!nextMap.has(id) || nextMap.get(id)?.detached) s.blocks.delete(id);
+    if (!nextMap.has(id)) s.blocks.delete(id);
   }
   s.roster = nextMap;
-  for (const p of msg.peers) {
-    if (p.buffering !== undefined) blockOf(s, p.id).buffer = p.buffering;
-    if (p.ad !== undefined) { const b = blockOf(s, p.id); if (p.ad && !b.ad) b.adSince = Date.now(); b.ad = p.ad; }
-  }
 
   recomputeBanner(s);
   notifyPopup(s);
@@ -179,8 +165,10 @@ export function statusSnapshot(s: Session): StatusSnapshot {
   const peers = [...s.roster.values()];
   const others = livePeers(s);
   return {
-    connected: s.connected && s.phase === 'joined',
-    updateVersion: s.updateVersion, serverUrl: s.serverUrl, phase: s.phase, error: s.error, contentMismatch: s.contentMismatch,
+    connected: s.connected,
+    connectionState: s.connectionState,
+    serverUrl: s.serverUrl,
+    ...(s.error ? { error: s.error } : {}),
     peerPresent: others.length > 0,
     room: s.room,
     deviceName: s.deviceName,
@@ -194,17 +182,12 @@ export function statusSnapshot(s: Session): StatusSnapshot {
 }
 
 export function notifyPopup(s: Session): void {
-  // Статус — ТОЛЬКО в островок своей вкладки (frame 0), не runtime-бродкаст: иначе
-  // островки других вкладок получили бы чужой статус.
-  browser.tabs
-    .sendMessage(s.tabId, { kind: 'status', ...statusSnapshot(s) }, { frameId: 0 })
-    .catch(() => { /* оверлея нет — нормально */ });
+  sendHudMessage(s.tabId, { kind: 'status', ...statusSnapshot(s) });
 }
 
-/** Доставить сообщение в островок СВОЕЙ вкладки (верхний фрейм). tabId сессии известен
- *  с момента connect, поэтому всегда адресно (без бродкаста). */
+/** Deliver per-tab UI to the retained top HUD and the interactive fullscreen child. */
 export function sendToOverlays(s: Session, msg: RuntimeMessage): void {
-  browser.tabs.sendMessage(s.tabId, msg).catch(() => { /* нет оверлея */ });
+  sendHudMessage(s.tabId, msg);
 }
 
 /** Событие активности в ленту островка. */
@@ -215,7 +198,7 @@ export function notifyEvent(s: Session, text: string): void {
 
 /** host получил REQUEST_CONTROL: предложить островку выдать право просителю. */
 export function pushControlRequest(s: Session, from: number): void {
-  const name = s.roster.get(from)?.name || tr('Партнёр');
+  const name = s.roster.get(from)?.name || '';
   const msg: ControlRequestMsg = { kind: 'control-request', from, name };
   sendToOverlays(s, msg);
 }

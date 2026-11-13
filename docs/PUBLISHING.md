@@ -1,61 +1,82 @@
-# Publishing SyncWatch
+# Build and publish SyncWatch
 
-Current extension: **0.10.0**. Server: **0.4.1**. Existing Chrome Web Store item:
-mincjbhfhimdgnjjonocoogphjgkfffm. Always update this item; registration and extension
-identity are already established. See releases/STATUS.md for confirmed live state.
+Source changes, a prepared package, server deployment, store submission and public availability are separate states. [Current status](releases/STATUS.md) records what has actually been completed.
 
-## Verification and package
+## Versions and destinations
 
-Use Node.js 24. Run npm ci separately in extension/ and server/.
+- Extension manifests and `extension/package.json`: 0.12.0, matching across Chrome and Firefox.
+- Existing Chrome item: [`mincjbhfhimdgnjjonocoogphjgkfffm`](https://chromewebstore.google.com/detail/mincjbhfhimdgnjjonocoogphjgkfffm). Upload updates to this item; do not create another listing.
+- Firefox add-on ID: `syncwatch@local`. Its update URL points to the official Worker's `/updates.json`.
+- Official relay: `wss://syncwatch-signal.strikec71.workers.dev`. It is included in all current builds through `DEFAULT_RELAY_URL`; saved custom addresses are preserved.
+- GitHub repository: https://github.com/strikec71/SyncWatch .
 
-- extension/: npm run verify, npm run build, npx playwright install chromium,
-  then npm run test:browser.
-- server/: npm run verify.
-- Verify /healthz, /privacy?lang=en, /privacy?lang=ru and an isolated WebSocket JOIN.
-- Set SYNCWATCH_SERVER_URL to the verified production origin before the release
-  build. Existing user relay preferences must survive updates.
-- npm run package in extension/ verifies versions and produces
-  dist/packages/syncwatch-chrome-0.10.0.zip and SHA256SUMS. manifest.json must be
-  at archive root; _locales/en and _locales/ru must be included.
+The current Chrome listing is public. Visibility is an explicit distribution choice, not a mandatory unlisted setting.
 
-The normal packager uses Info-ZIP with fixed order, permissions and timestamps.
-When it is unavailable on Windows, a deterministic Python ZIP can be used only
-with CRC, file-by-file build comparison and repeat-digest verification recorded.
-It need not be byte-identical to the Linux Info-ZIP output. Publish the exact ZIP
-submitted to the store; do not rebuild silently after review.
+## Verify and build
 
-## GitHub release
+Use Node.js 24 and install both packages with `npm ci`.
 
-Commit and push the complete reviewed source. Preserve all existing tags. Create
-a new v0.10.0 tag pointing at the release commit and publish a GitHub release with
-the Chrome ZIP, SHA256SUMS, English notes and current screenshot assets. A GitHub
-release does not mean the Web Store update has been approved or distributed.
+```sh
+npm --prefix extension run typecheck
+npm --prefix extension test
+./server/node_modules/.bin/tsc --project server/tsconfig.json --noEmit
+npm --prefix server test
+npm --prefix extension run test:ui
+npm --prefix extension run build
+npm --prefix extension run test:extension
+npm --prefix extension run package
+```
 
-The legacy tag-triggered workflow deploys production and needs Cloudflare Actions
-secrets. For a release prepared with authorized local OAuth, use the documented
-manual path in releases/DEPLOYMENT.md; do not set up credentials or redeploy simply
-to make the workflow green. Keep reported deployment/review evidence accurate.
+The installed harness needs Chrome for Testing/Chromium with `--load-extension` support; set `CHROME_PATH` if necessary. A Firefox bundle is not an installed Firefox verification.
 
-## Store listing and review
+Package output:
 
-1. If an older update is still under review, withdraw that review before replacing
-   its package. Do not unpublish the installed public version.
-2. Upload the verified 0.10.0 ZIP as a new package for the same item.
-3. Set English as the primary listing language, keep a Russian translation, and
-   use the English description from releases/STORE-SUBMISSION.md.
-4. Replace outdated screenshots with the five current 1280 × 800 English screenshots.
-   Images show actual UI with clearly marked illustrative data. Chrome accepts
-   24-bit PNG or JPEG; validate dimensions/color mode before upload.
-5. Keep permission/data disclosures aligned with the implementation. Language
-   selection adds no permissions, tracking, translation service or data category.
-   The privacy URL serves English and Russian versions.
-6. Update reviewer instructions, save the draft and submit. For 0.10.0, the owner
-   requested **automatic publication after approval**: enable that submission option.
-7. Record the actual confirmed version/review state. Pending review is not approved
-   or available. Installed-extension acceptance on live video sites remains distinct
-   from the automated source-module fixtures.
+```text
+extension/dist/packages/syncwatch-chrome-0.12.0.zip
+extension/dist/packages/syncwatch-firefox-0.12.0.zip
+```
 
-The server's /version currently has a historical 0.6.0 value; update it in a tested
-follow-up only after confirming the current version is actually available in the
-Web Store. Chrome itself distributes extension updates. The removed /updates.json
-channel returns 404.
+Confirm root-level `manifest.json`, matching versions, 19 `_locales` folders, private chat resources, and the extension-owned settings page. Hash the exact files you upload. Do not commit `dist`, browser profiles, tokens or Cloudflare state.
+
+## Chrome Web Store
+
+1. Open the existing item in the [developer dashboard](https://chrome.google.com/webstore/devconsole).
+2. Upload the Chrome ZIP with a version greater than the currently published package.
+3. Review all 19 language descriptions and screenshots. Use [store-listing](../store-listing/README.md) as the current asset/copy kit; older generated copy in `docs/localization/store-listings/` is supplementary.
+4. Verify single purpose, permissions, data categories and the [privacy URL](https://syncwatch-signal.strikec71.workers.dev/privacy?lang=en) against the actual package. Check reviewer instructions against current room/settings/chat flow.
+5. Save and reopen the draft. Resolve outstanding items in the current release notes before submitting.
+6. Submit only when publication is authorized. Record review/approval/publication separately; a saved draft is not a submitted release.
+
+## Firefox signing and updates
+
+Permanent Firefox distribution requires AMO signing. For self-distribution, select **On your own site** in the AMO developer workflow and upload the Firefox ZIP. Obtain the signed XPI and name it `syncwatch-firefox-<version>.xpi`.
+
+Publish the signed asset in a GitHub release tagged `v<version>`. The Worker's update manifest constructs this exact destination:
+
+```text
+https://github.com/strikec71/SyncWatch/releases/download/v<version>/syncwatch-firefox-<version>.xpi
+```
+
+Do not advertise or advance an update until that signed asset exists and installation/update has been checked. Preserve the add-on ID and update URL.
+
+## Worker deployment and release metadata
+
+Validate the bundle before an explicitly authorized deployment:
+
+```sh
+cd server
+WRANGLER_SEND_METRICS=false npx wrangler deploy --dry-run
+npm run deploy
+```
+
+Migration v3 retires the old Presence class. Check protocol compatibility, room entry, public pages, security headers and all public locales when changing the relay.
+
+`server/src/index.ts` contains `VERSION`, used by `/version` and `/updates.json`. This is distribution metadata, separate from the server package version and current extension source. Advance it only after the corresponding published distribution and signed Firefox asset exist. The current HUD has no update banner. Chrome updates through the Web Store independently.
+
+## Final acceptance
+
+Before announcing a release, verify two installed clients, rapid pause/resume, seek/speed, host/control changes, solo return, invitations and relay approval, chat shortcuts, fullscreen/iframe behavior and language persistence. Repeat relevant checks on actual target sites and Firefox. Record exact commit, artifact hashes, deployment ID and store state in the release notes.
+
+## GitHub automation
+
+Existing active workflows still belong to the preceding release tooling. Updated verification and draft-release templates are saved in [ci/](ci/README.md), but applying them requires workflow-edit authorization. Do not rely on the legacy release workflow for 0.12.0 until reviewed and updated. The prepared release template creates a draft with ZIPs and checksums; it does not deploy production or submit/publish store releases. The unsigned Firefox ZIP is an AMO input, not a signed XPI.

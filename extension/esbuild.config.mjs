@@ -1,42 +1,39 @@
-// Сборка только Chrome MV3 в dist/chrome.
-import * as esbuild from 'esbuild';
-import { cp, mkdir, rm, writeFile } from 'node:fs/promises';
-import { normalizeServerUrl } from './src/shared/validation.ts';
+// Сборка расширения: бандлит TS-точки входа в dist/<target>/ + копирует статику.
+// Цели: chrome (manifest.json) и firefox (manifest.firefox.json). По умолчанию
+// собираются обе; флаги --chrome / --firefox ограничивают одной.
+// Запуск: `node esbuild.config.mjs` или `--watch`.
 
-const configuredServer = process.env.SYNCWATCH_SERVER_URL || '';
-const defaultServer = configuredServer ? normalizeServerUrl(configuredServer) : '';
-if (configuredServer && (!defaultServer || new URL(defaultServer).protocol !== 'wss:' || new URL(defaultServer).pathname !== '/')) {
-  throw new Error('SYNCWATCH_SERVER_URL must be an HTTPS/WSS server origin without credentials, query or fragment');
-}
+import * as esbuild from 'esbuild';
+import { cp, mkdir, rm } from 'node:fs/promises';
 
 const watch = process.argv.includes('--watch');
-if (process.argv.some(arg => !['--chrome', '--watch'].includes(arg) && arg.startsWith('--'))) throw new Error('Поддерживается только сборка Chrome');
-const targets = ['chrome'];
-await rm('dist/firefox', { recursive: true, force: true });
+const onlyChrome = process.argv.includes('--chrome');
+const onlyFirefox = process.argv.includes('--firefox');
+const targets = onlyChrome ? ['chrome'] : onlyFirefox ? ['firefox'] : ['chrome', 'firefox'];
 
 async function buildTarget(target) {
   const outdir = `dist/${target}`;
-  const manifestSrc = 'manifest.json';
+  const manifestSrc = target === 'firefox' ? 'manifest.firefox.json' : 'manifest.json';
 
   await rm(outdir, { recursive: true, force: true });
   await mkdir(outdir, { recursive: true });
   await cp(manifestSrc, `${outdir}/manifest.json`);
+  for (const file of ['chat.html','settings.html','settings.css']) await cp(file,`${outdir}/${file}`);
   await cp('icons', `${outdir}/icons`, { recursive: true });
   await cp('_locales', `${outdir}/_locales`, { recursive: true });
-  await writeFile(`${outdir}/release-config.json`, JSON.stringify({ serverUrl: defaultServer }, null, 2) + '\n');
 
   const ctx = await esbuild.context({
     entryPoints: {
       background: 'src/background/index.ts',
       content: 'src/content/index.ts',
-      fullscreen: 'src/content/fullscreen.ts',
+      'chat-frame': 'src/content/chat-frame.ts',
+      settings: 'src/settings.ts',
     },
     bundle: true,
     format: 'iife',
-    target: 'chrome120',
+    target: 'chrome110', // целевой синтаксис JS (совместим и с Firefox 121+)
     outdir,
     logLevel: 'info',
-    define: { __SYNCWATCH_SERVER_URL__: JSON.stringify(defaultServer) },
   });
 
   if (watch) {

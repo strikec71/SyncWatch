@@ -1,95 +1,73 @@
 # SyncWatch
 
-Watch HTML videos together in Chrome. SyncWatch synchronizes playback, pause,
-seeking and speed for up to 10 participants, with room chat and friend invitations.
-Everyone opens the original video on their own device; SyncWatch supplies no films
-and does not stream or retransmit audio or video.
+Watch online videos together with synchronized playback and room chat for up to **10 people**. Each participant opens the original video with their own access or subscription. SyncWatch relays playback commands and chat; it does not stream video or audio.
 
-[Chrome Web Store](https://chromewebstore.google.com/detail/mincjbhfhimdgnjjonocoogphjgkfffm)
-· [Releases](https://github.com/strikec71/SyncWatch/releases)
-· [Report a problem](https://github.com/strikec71/SyncWatch/issues)
-· [Privacy](https://syncwatch-signal.strikec71.workers.dev/privacy?lang=en)
+[Chrome Web Store](https://chromewebstore.google.com/detail/mincjbhfhimdgnjjonocoogphjgkfffm) · [Documentation](docs/README.md) · [Report an issue](https://github.com/strikec71/SyncWatch/issues) · [Privacy policy](https://syncwatch-signal.strikec71.workers.dev/privacy?lang=en)
 
-![SyncWatch Glass Lounge, English interface](docs/store/0.10.0/01-watch-together.png)
+![SyncWatch 0.12.0 with room controls, participants and chat](store-listing/locales/en/screenshots/01-room.png)
 
-## Start a movie night
+*Actual interface with illustrative room data. The source and development packages are version 0.12.0; the Chrome Web Store update is prepared as a draft and has not been submitted in this release-preparation pass. Firefox requires signing for permanent distribution.*
 
-1. Install SyncWatch in Chrome 120+ and reload your video page.
-2. Click the toolbar icon to open the Glass Lounge panel.
-3. In **Room**, create a code and choose **Connect**. The store build already
-   includes the SyncWatch relay; an existing custom server is preserved.
-4. Choose **Invite to room** and send the link to a friend. They see the room and
-   server and explicitly confirm joining. Both participants need access to the video.
-5. Play, pause or seek. For two participants, controls are shared. In larger rooms,
-   the host or a participant granted control manages playback. Anyone can request a pause.
+## Start watching
 
-**Watch solo** keeps chat available while letting you watch at your own pace.
-Every tab has its own room session. Leaving the video site switches to solo mode;
-automatic shared navigation stays within the current site.
+1. Install the extension in each participant's browser and reload the video page.
+2. Open SyncWatch from the toolbar and choose **Create room**. Creation generates a five-character code and connects automatically.
+3. Choose **Invite** and share the link. The recipient reviews and approves the proposed connection in the extension's Settings page.
+4. Open the same video, then play, pause or seek. If a site blocks autoplay, click its Play button.
 
-## Language and appearance
+The official relay is included: `wss://syncwatch-signal.strikec71.workers.dev`. No SyncWatch account or server setup is required. Existing custom relay settings are preserved. [Use your own relay](docs/SELF_HOST.md) when you want to operate the server yourself.
 
-Open **Style → Language** and choose **English**, **Русский**, or **Browser language**.
-Russian browser locales resolve to Russian; other browser languages use English.
-The choice is saved for the installation and updates open panels without reconnecting
-or losing your chat draft. Participant names and free-text messages are never translated.
-Quick messages are displayed in the recipient's chosen language.
+## Playback and chat
 
-The same tab offers dark, light or system themes, four gradients, comfortable or
-compact sizing, glass opacity, animations and left/right placement. System reduced
-motion takes priority. Drag the header to move the panel; minimize to a 52px icon
-with connection and unread indicators. **Reset appearance** preserves language,
-room, name and server settings.
+- **Shared controls:** two participants have equal playback control. In larger rooms, the host can grant control; every synchronized participant can pause.
+- **Solo mode:** watch independently while remaining in the room and chat, then return to synchronization.
+- **Per-tab sessions:** each viewing tab owns its room, active relay and player state.
+- **Room codes:** generated codes have five characters. Custom codes accept 1–20 case-sensitive ASCII letters, digits, `-` or `_`.
+- **Text chat:** messages up to 200 characters, temporary session history and incoming text captions above the subtitle region. Up to three captions appear at once.
+- **Keyboard input:** click the composer, or press Enter in fullscreen. Enter sends; empty Enter and Escape leave input. Player shortcuts are isolated while typing, with IME composition support.
 
-## Chat, friends and fullscreen
+Normal viewing keeps controls, participants and chat in one visible window. Fullscreen distributes them around the video; each panel sleeps and wakes independently. Notifications use timed toasts with a shrinking lifetime indicator. Reduced-motion preferences are respected.
 
-- Chat supports up to 200 characters per message, one message per second across
-  text and quick messages, with up to 50 messages held in the background session.
-- **Friends → Add friend** creates a link valid for 7 days. Creating another replaces
-  it. Both friends use the same relay; presence sharing can be disabled.
-- The panel, quick-message wheel and notifications work in supported fullscreen
-  containers and video frames. Native HTML video controls have a small **⛶** button.
-  Some sites or iframe policies may limit fullscreen behavior.
+![SyncWatch fullscreen layout](store-listing/locales/en/screenshots/02-fullscreen.png)
 
-## Privacy and compatibility
+## Languages
 
-The chosen server processes room codes, viewing-page URLs, content selection,
-display names, playback commands, chat and optional friend presence. Installation
-private keys stay on the device. HTTPS/WSS protects the connection; the server
-can read relayed contents. End-to-end encryption is not provided. No advertising,
-analytics, remote JavaScript or sale of data is included.
+English is the initial interface language. The visible language selector saves your choice across sessions.
 
-The extension detects HTML video and includes adapters for YouTube, PlayerJS,
-Kodik, Alloha and jut.su. Compatibility depends on each site's current player,
-advertisements, frame permissions and autoplay rules. If autoplay is blocked,
-click the player. Browser-internal pages and the Web Store do not permit the panel.
+English · Русский · Español · Português (Brasil) · Deutsch · Français · 日本語 · 한국어 · Türkçe · Polski · Українська · Italiano · Bahasa Indonesia · Tiếng Việt · ไทย · हिन्दी · العربية · 简体中文 · 繁體中文
+
+All 19 locales cover the HUD, private chat, settings, invitations, privacy pages and native extension metadata. Arabic uses right-to-left layout. Participant names and messages are not translated. [Localization guide](docs/LOCALIZATION.md).
+
+## Compatibility and privacy
+
+SyncWatch works with compatible HTML video players and includes adapters for YouTube, PlayerJS, Kodik, Alloha and jut.su. Site behavior, ads, iframe permissions and autoplay policies can affect operation; support for every site is not guaranteed. Browser-internal pages and the Web Store restrict extension content scripts.
+
+The selected relay and room participants receive the room code, chosen display name, filtered viewing-page URL, supported player selections, playback state and chat. **The relay can read this information; end-to-end encryption is not provided.** A room code is the access secret, so share invitations only with intended participants.
+
+Chat input, history and captions run in extension-origin frames, separate from the viewing page. New relay addresses require approval in extension Settings. No account system, advertising or analytics scripts are included. [Security controls and remaining limits](docs/SECURITY_HARDENING.md).
 
 ## Development
 
-Use Node.js 24. Install dependencies separately in `extension/` and `server/`.
+Use Node.js 24 LTS and npm. Install dependencies in both packages:
 
 ```sh
-cd extension
-npm ci
-npm run verify
-npm run build
-npx playwright install chromium
-npm run test:browser
+npm --prefix extension ci
+npm --prefix server ci
+npm --prefix extension run build
 ```
 
-Load `extension/dist/chrome` using **chrome://extensions → Developer mode → Load
-unpacked** in a test profile. Plain development builds need a server set manually.
-To embed a verified relay, set `SYNCWATCH_SERVER_URL` before building.
+For Chrome, open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked** and select `extension/dist/chrome`. For a temporary Firefox installation, open `about:debugging#/runtime/this-firefox` and select `extension/dist/firefox/manifest.json`. Reload the extension and viewing tabs after rebuilding.
 
 ```sh
-cd server
-npm ci
-npm run verify
-npm run dev
+npm --prefix extension run typecheck
+npm --prefix extension test
+./server/node_modules/.bin/tsc --project server/tsconfig.json --noEmit
+npm --prefix server test
+npm --prefix extension run test:ui
 ```
 
-The local relay is `ws://localhost:8787`. Public relays require WSS.
-See [self-hosting](docs/SELF_HOST.md), [release instructions](docs/PUBLISHING.md),
-[localization](docs/LOCALIZATION.md), [verification](docs/FIX-RESULTS.md) and
-[release status](docs/releases/STATUS.md). Historical audit findings are not a
-description of the current release.
+The UI harness runs actual UI code with simulated WebExtension transport. The separate `test:extension` harness loads the unmodified Chrome package in a disposable Chrome for Testing/Chromium profile and uses a loopback relay. Set `CHROME_PATH` to a suitable browser when necessary. These checks do not replace live-site or Firefox acceptance testing.
+
+Create distributable ZIPs with `npm --prefix extension run package`; output is in `extension/dist/packages/`. Build output and local credentials are excluded from Git.
+
+[Contributing](CONTRIBUTING.md) · [Architecture](docs/ARCHITECTURE.md) · [Changelog](CHANGELOG.md) · [Release preparation](docs/releases/0.12.0.md) · [Publishing](docs/PUBLISHING.md)

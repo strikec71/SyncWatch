@@ -1,0 +1,12 @@
+SyncWatch
+
+Disfruta de videos en compañía: reproducción sincronizada para hasta 10 personas.
+
+SyncWatch sincroniza la reproducción de video y ofrece un chat de sala. No transmite el video ni el audio que ves.
+
+Crear sala · Unirse a la sala · Invitar
+Chat · Modo de visualización · Participantes
+
+El servidor de retransmisión envía esta información a los demás participantes de la misma sala. El servidor predeterminado se ejecuta en Cloudflare Workers. También puedes elegir otro servidor de confianza en Ajustes o autorizar uno desde una invitación. El servidor puede leer los mensajes de la sala; no están cifrados de extremo a extremo.
+
+SyncWatch no tiene sistema de cuentas, publicidad, analítica ni scripts de seguimiento. No vende tus datos. Elige un nombre visible y un contenido de chat que no te importe compartir con todos los miembros de tu sala.

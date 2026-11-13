@@ -1,4 +1,3 @@
-import { tr } from '../shared/i18n';
 // Универсальный детект и управление плеером внутри одного фрейма.
 // Работает в каждом фрейме (all_frames); фрейм без <video> просто простаивает.
 
@@ -25,13 +24,14 @@ export function shouldDeferApply(p: { hasVideo: boolean; readyState: number; dur
   return !p.hasVideo || p.readyState < 1 || !p.durationFinite;
 }
 
-interface PendingApply { action: PlayerAction; currentTime: number; rate?: number; paused: boolean; pauseOnly?: boolean; }
+interface PendingApply { action: PlayerAction; currentTime: number; rate?: number; paused: boolean; }
+interface PlaybackEcho { action: 'play' | 'pause'; }
 
 const AD_POLL_MS = 500; // как часто проверяем состояние рекламы
 const PRESENCE_REASSERT_MS = 4000; // ре-репорт «видео есть» — восстановление после выгрузки SW
 
 const SEEK_EPSILON = 0.5;   // сек: порог, ниже которого не трогаем currentTime
-const APPLY_RELEASE_MS = 400; // через сколько снимаем флаг isApplyingRemote
+const APPLY_RELEASE_MS = 400; // окно подавления seek/rate/waiting от программного изменения
 const HEARTBEAT_MS = 3000;  // период биения позиции (Фаза 2)
 const BUFFER_WATCHDOG_MS = 1000; // как часто сторож проверяет выход из буферизации
 const MAX_BUFFER_HOLD_MS = 30000; // жёсткий предел холда буфера — страховка от «зависшего» ожидания
@@ -40,13 +40,11 @@ const NUDGE_FACTOR = 0.08;  // ±8% к базовой скорости — пл�
 
 export class PlayerController {
   private video: HTMLVideoElement | null = null;
-  private scanDirty = true;
-  private desiredPaused: boolean | null = null;
-  private timers: number[] = [];
-  private scanTimer: number | null = null;
-  private gestureRetry: (() => void) | null = null;
   private isApplyingRemote = false;
   private applyTimer: number | null = null;
+  // play/pause arrive as queued media tasks. Match the events we actually requested,
+  // instead of swallowing every genuine user toggle during a blanket timeout.
+  private playbackEchoes: PlaybackEcho[] = [];
   private observer: MutationObserver | null = null;
   private isBuffering = false;        // мы сейчас буферизуемся (Фаза 2)
   private bufferWatchdog: number | null = null; // сторож выхода из буферизации (см. checkBufferRecovered)
@@ -60,52 +58,26 @@ export class PlayerController {
   private presenceReported = false;   // отправляли ли хотя бы раз статус присутствия
   private pendingApply: PendingApply | null = null; // отложенная команда до готовности <video> (Фаза 1)
   private awaitingGesture = false;    // автоплей заблокирован — ждём клик/клавишу, чтобы доиграть play (Фаза 1)
+  private autoplayRetry: (() => void) | null = null;
+  private playbackRequest = 0;
   private readySent = false;          // отправляли ли video-ready для ТЕКУЩЕГО элемента (раз на элемент)
   private lastSigReported: string | null = null; // последняя отправленная подпись серии/озвучки (Фаза 3)
   private driftStrikes = 0;           // сколько BEAT подряд дрейф превысил порог (нужно ≥2 для коррекции)
   private nudger = new DriftNudger();  // плавная подстройка скоростью при умеренном дрейфе (пункт 1)
 
   start(): void {
-    if (this.observer) return;
-    this.scanDirty = true;
     this.scan();
-    this.observer = new MutationObserver((records) => {
-      if (records.every(r => (r.target as Element).closest?.('[data-syncwatch-ui]'))) return;
-      const relevant = records.some(r => [...r.addedNodes, ...r.removedNodes].some(n =>
-        n instanceof Element && (n.tagName === 'VIDEO' || n.shadowRoot || n.querySelector('video'))));
-      if (!relevant && (!this.video || this.video.isConnected)) return;
-      this.scanDirty = true;
-      if (this.scanTimer != null) return;
-      this.scanTimer = window.setTimeout(() => { this.scanTimer = null; this.scan(); }, 150);
-    });
+    this.observer = new MutationObserver(() => this.scan());
     this.observer.observe(document.documentElement, { childList: true, subtree: true });
     // Плееры иногда подменяют <video> без мутаций в нашем поддереве — добиваем поллингом.
-    this.timers.push(window.setInterval(() => this.scan(), 5000));
-    this.timers.push(window.setInterval(() => { this.scanDirty = true; this.scan(); }, 15000));
+    window.setInterval(() => this.scan(), 2000);
     // Heartbeat позиции: гонит content-скрипт (alarms слишком грубые, мин. 30с).
-    this.timers.push(window.setInterval(() => this.beat(), HEARTBEAT_MS));
+    window.setInterval(() => this.beat(), HEARTBEAT_MS);
     // Отслеживание рекламы (sync-aware): при своей рекламе держим партнёра на паузе.
-    this.timers.push(window.setInterval(() => { if (this.video) this.checkAd(); }, AD_POLL_MS));
+    window.setInterval(() => this.checkAd(), AD_POLL_MS);
     // Ре-репорт присутствия: восстанавливает карту в background после выгрузки SW.
-    this.timers.push(window.setInterval(() => { if (this.hasVideo) this.sendPresence(true); }, PRESENCE_REASSERT_MS));
-    window.addEventListener('pagehide', this.stop, { once: true });
+    window.setInterval(() => { if (this.hasVideo) this.sendPresence(true); }, PRESENCE_REASSERT_MS);
   }
-
-  stop = (): void => {
-    this.observer?.disconnect(); this.observer = null;
-    for (const timer of this.timers) window.clearInterval(timer);
-    this.timers = [];
-    if (this.scanTimer != null) window.clearTimeout(this.scanTimer);
-    if (this.applyTimer != null) window.clearTimeout(this.applyTimer);
-    this.stopBufferWatchdog();
-    this.detach();
-    this.sendPresence(false);
-    if (this.gestureRetry) {
-      document.removeEventListener('pointerdown', this.gestureRetry, true);
-      document.removeEventListener('keydown', this.gestureRetry, true);
-    }
-    window.removeEventListener('pagehide', this.stop);
-  };
 
   /** Сообщить background, есть ли в этом фрейме видео. Пуш при смене состояния или
    *  впервые; ре-репорт `true` идёт периодически (идемпотентно для агрегатора). */
@@ -134,17 +106,8 @@ export class PlayerController {
     const adapter = findAdapter(location.hostname, document);
     const adNow = adapter?.isAd?.(document) ?? false;
     if (adNow === this.isAdActive) return;
-    if (adNow && this.isBuffering) this.setBuffering(false);
     this.isAdActive = adNow;
     if (adNow) this.cancelNudge(); // началась своя реклама — подстройку скоростью снимаем
-    if (!adNow) {
-      if (this.pendingApply) {
-        const p = this.pendingApply; this.pendingApply = null;
-        this.applyRemote(p.action, p.currentTime, p.paused, p.rate, p.pauseOnly);
-      }
-      this.applyHold();
-      this.readySent = false; this.onReady();
-    }
     const msg: AdMsg = { kind: 'ad', ad: adNow };
     browser.runtime.sendMessage(msg).catch(() => { /* SW перезапускается */ });
   }
@@ -152,13 +115,8 @@ export class PlayerController {
   /** Найти и при необходимости переподключиться к активному <video>. */
   private scan(): void {
     const candidate = this.pickActiveVideo();
-    this.scanDirty = false;
     if (candidate && candidate !== this.video) {
       this.attach(candidate);
-    }
-    if (!candidate && this.video) {
-      if (this.isBuffering) this.setBuffering(false);
-      this.detach();
     }
     // Присутствие видео для гейтинга островка. Подмена <video> всегда даёт непустого
     // кандидата → не мигаем; `false` уходит только когда видео реально нет во фрейме.
@@ -183,15 +141,10 @@ export class PlayerController {
    *  Если применить не удалось (у нас нет такой озвучки/серии — наборы различаются) — сообщаем
    *  хабу наш РЕАЛЬНЫЙ выбор, чтобы он снял луп-гард и починил baseline (не откатывая комнату). */
   applyMediaSelection(sig: string): void {
-    this.readySent = false;
-    this.pendingApply = null;
     const adapter = findAdapter(location.hostname, document);
-    if (!adapter?.applySelection) {
-      browser.runtime.sendMessage({ kind: 'media-apply-failed', actualSig: null }).catch(() => {});
-      return;
-    }
+    if (!adapter?.applySelection) return;
     adapter.applySelection(sig, document, (ok) => {
-      if (ok) { this.checkMediaSig(); this.onReady(); return; }
+      if (ok) return;
       const actualSig = adapter.getSelection?.(document)?.sig ?? null;
       const msg: MediaApplyFailedMsg = { kind: 'media-apply-failed', actualSig };
       browser.runtime.sendMessage(msg).catch(() => { /* SW перезапускается */ });
@@ -199,7 +152,6 @@ export class PlayerController {
   }
 
   private pickActiveVideo(): HTMLVideoElement | null {
-    if (!this.scanDirty && (!this.video || this.video.isConnected)) return this.video;
     // 0) Сайт-специфичный оверрайд, если для хоста/DOM есть адаптер.
     const adapter = findAdapter(location.hostname, document);
     if (adapter) {
@@ -230,8 +182,6 @@ export class PlayerController {
     if (this.isBuffering) this.setBuffering(false);
     this.detach();
     this.video = video;
-    this.desiredPaused ??= video.paused;
-    this.updatePresence(true);
     this.readySent = false; // новый элемент — video-ready отправим заново
     this.driftStrikes = 0;  // новый плеер — счётчик дрейфа с нуля
     video.addEventListener('play', this.onPlay);
@@ -243,8 +193,6 @@ export class PlayerController {
     video.addEventListener('playing', this.onPlaying);
     // Cold-start (Фаза 1): дождаться метаданных, чтобы доиграть отложенную команду и
     // сообщить хабу о готовности. Если элемент уже готов — дёргаем onReady сразу.
-    video.addEventListener('loadstart', this.onLoadStart);
-    video.addEventListener('emptied', this.onLoadStart);
     video.addEventListener('loadedmetadata', this.onReady);
     video.addEventListener('canplay', this.onReady);
     video.addEventListener('durationchange', this.onReady);
@@ -261,26 +209,19 @@ export class PlayerController {
     this.video.removeEventListener('waiting', this.onWaiting);
     this.video.removeEventListener('stalled', this.onWaiting);
     this.video.removeEventListener('playing', this.onPlaying);
-    this.video.removeEventListener('loadstart', this.onLoadStart);
-    this.video.removeEventListener('emptied', this.onLoadStart);
     this.video.removeEventListener('loadedmetadata', this.onReady);
     this.video.removeEventListener('canplay', this.onReady);
     this.video.removeEventListener('durationchange', this.onReady);
+    this.playbackEchoes = [];
+    this.cancelAutoplayRetry();
     this.video = null;
   }
 
   /** <video> доиграл метаданные: раз на элемент шлём video-ready хабу и доигрываем
    *  отложенную команду (если была). Гейт по readyState/duration — против ложных срабатываний. */
-  private onLoadStart = () => {
-    this.readySent = false;
-    this.driftStrikes = 0;
-    this.cancelNudge();
-    if (this.isBuffering) this.setBuffering(false);
-  };
-
   private onReady = () => {
     const v = this.video;
-    if (!v || this.isAdActive || v.readyState < 1 || !Number.isFinite(v.duration)) return;
+    if (!v || v.readyState < 1 || !Number.isFinite(v.duration)) return;
     if (!this.readySent) {
       this.readySent = true;
       const msg: VideoReadyMsg = { kind: 'video-ready' };
@@ -289,35 +230,39 @@ export class PlayerController {
     if (this.pendingApply) {
       const p = this.pendingApply;
       this.pendingApply = null;
-      this.applyRemote(p.action, p.currentTime, p.paused, p.rate, p.pauseOnly);
+      this.applyRemote(p.action, p.currentTime, p.paused, p.rate);
     }
   };
 
   /** Транслировать локальное действие в background (если оно не вызвано сетью или рекламой). */
   private emit(action: PlayerAction): void {
-    if (this.isApplyingRemote || this.isAdActive || !this.video) return;
+    const playbackAction = action === 'play' || action === 'pause';
+    if ((!playbackAction && this.isApplyingRemote) || this.isAdActive || !this.video) return;
     this.lastLocalActionTs = Date.now(); // защищаем свежую локальную команду от отката дрейфом
     const msg: PlayerEventMsg = {
       kind: 'player-event',
       action,
       currentTime: this.video.currentTime,
       rate: this.video.playbackRate,
-      paused: this.video.paused, // реальное состояние (для баннера статуса у партнёра)
+      // A second toggle may already have changed v.paused before this queued event.
+      // Keep the state consistent with the particular edge being transmitted.
+      paused: action === 'pause' ? true : action === 'play' ? false : this.video.paused,
     };
     browser.runtime.sendMessage(msg).catch(() => { /* SW перезапускается */ });
   }
 
   // last-writer-wins: локальные play/pause просто транслируем, удалённые — применяем.
-  // Гейт isApplyingRemote гасит эхо (наши же программные play/pause/seek не транслируем).
+  // Consume only corresponding remote playback edges; local input remains instant.
   private onPlay = () => {
-    if (this.isApplyingRemote || this.isAdActive) return;
-    this.desiredPaused = false;
+    if (this.consumePlaybackEcho('play')) return;
+    this.cancelAutoplayRetry();
     this.emit('play');
-    if (this.heldByPeer()) this.applyHold();
   };
   private onPause = () => {
     this.cancelNudge();
-    if (!this.isApplyingRemote && !this.isAdActive) { this.desiredPaused = true; this.emit('pause'); }
+    if (this.consumePlaybackEcho('pause')) return;
+    this.cancelAutoplayRetry();
+    this.emit('pause');
   };
   private onSeeked = () => { this.cancelNudge(); this.emit('seek'); };
   // ratechange от нашего же нуджа/возврата НЕ транслируем (эхо-детект по lastSetRate).
@@ -332,17 +277,24 @@ export class PlayerController {
   /** Снять активную подстройку скоростью с возвратом базовой (общая точка для гейтов). */
   private cancelNudge(): void { this.nudger.cancel(this.video, APPLY_RELEASE_MS); }
 
+  private consumePlaybackEcho(action: 'play' | 'pause'): boolean {
+    const index = this.playbackEchoes.findIndex((echo) => echo.action === action);
+    if (index === -1) return false;
+    this.playbackEchoes.splice(index, 1);
+    return true;
+  }
+
+  private pauseRemote(v: HTMLVideoElement): void {
+    this.cancelAutoplayRetry();
+    // A no-op pause queues no media event and must not hide a later local pause.
+    if (v.paused) return;
+    this.playbackEchoes.push({ action: 'pause' });
+    v.pause();
+  }
+
   /** Партнёр держит нас на паузе техническим холдом (буфер/реклама) — сквозь него не играем. */
   private heldByPeer(): boolean {
     return this.pausedByPeerBuffer || this.pausedByPeerAd || this.isAdActive;
-  }
-
-  /** Автопауза быстрого сообщения (Фаза 0.7.0): ставим паузу как ЛОКАЛЬНОЕ действие
-   *  пользователя. Эхо-гейт (isApplyingRemote) намеренно НЕ ставим — штатный `pause`→
-   *  onPause→emit→STATE уходит комнате (пауза разрешена всем), партнёры встают И видят причину. */
-  pauseLocal(): void {
-    const v = this.video;
-    if (v && !v.paused) v.pause();
   }
 
   /** Текущий снимок для синка новичка при входе (запрос get-snapshot от хаба).
@@ -350,10 +302,10 @@ export class PlayerController {
   snapshot(): PlayerSnapshot {
     const v = this.video;
     return {
-      paused: this.desiredPaused ?? v?.paused ?? true,
+      paused: v?.paused ?? true,
       currentTime: v?.currentTime ?? 0,
-      rate: this.nudger.isActive ? this.nudger.originalRate : v?.playbackRate ?? 1,
-      ready: !!v && !this.isAdActive && v.readyState >= 1 && Number.isFinite(v.duration),
+      rate: v?.playbackRate ?? 1,
+      ready: !!v && v.readyState >= 1 && Number.isFinite(v.duration),
     };
   }
 
@@ -399,14 +351,10 @@ export class PlayerController {
   private checkBufferRecovered(): void {
     if (!this.isBuffering) { this.stopBufferWatchdog(); return; }
     const v = this.video;
-    if (!v || v.ended || (v.paused && this.desiredPaused === true)) { this.setBuffering(false); return; } // паузу синкнет своё событие
+    if (!v || v.paused || v.ended) { this.setBuffering(false); return; } // паузу синкнет своё событие
     const advanced = v.currentTime > this.bufferStartTime + 0.1;
-    if (v.readyState >= 3 && (advanced || v.paused && this.heldByPeer())) { this.setBuffering(false); return; } // реально проигрывается снова
-    if (Date.now() - this.bufferStartedAt > MAX_BUFFER_HOLD_MS) {
-      this.desiredPaused = true; this.setBuffering(false);
-      this.isApplyingRemote = false; v.pause(); this.emit('pause');
-      browser.runtime.sendMessage({ kind: 'notice', text: tr('Видео долго не загружается — просмотр приостановлен. Нажмите ▶ после загрузки.') }).catch(() => {});
-    } // страховка
+    if (v.readyState >= 3 && advanced) { this.setBuffering(false); return; } // реально проигрывается снова
+    if (Date.now() - this.bufferStartedAt > MAX_BUFFER_HOLD_MS) this.setBuffering(false); // страховка
   }
 
   private emitBuffering(buffering: boolean): void {
@@ -415,18 +363,15 @@ export class PlayerController {
     browser.runtime.sendMessage(msg).catch(() => { /* SW перезапускается */ });
   }
 
-  /** Применить удалённую команду (last-writer-wins), не порождая эхо (флаг isApplyingRemote).
+  /** Применить удалённую команду (last-writer-wins), не порождая эхо.
    *  Технический холд буфера/рекламы партнёра имеет приоритет — сквозь него не играем. */
-  applyRemote(action: PlayerAction, currentTime: number, paused: boolean, rate?: number, pauseOnly = false): void {
-    if (!Number.isFinite(currentTime) || currentTime < 0 || (rate !== undefined && (!Number.isFinite(rate) || rate < 0.25 || rate > 4))) return;
-    this.desiredPaused = paused;
-    if (this.isAdActive) { this.pendingApply = { action, currentTime, paused, rate, pauseOnly }; return; }
+  applyRemote(action: PlayerAction, currentTime: number, paused: boolean, rate?: number): void {
     if (!this.video) this.scan();
     const v = this.video;
     // Cold-start (Фаза 1): плеер ещё не готов (нет <video>/метаданных) — не дропаем
     // команду, а откладываем; onReady доиграет её, когда балансер создаст и дозагрузит видео.
     if (shouldDeferApply({ hasVideo: !!v, readyState: v?.readyState ?? 0, durationFinite: v ? Number.isFinite(v.duration) : false })) {
-      this.pendingApply = { action, currentTime, rate, paused, pauseOnly };
+      this.pendingApply = { action, currentTime, rate, paused };
       return;
     }
     if (!v) return;
@@ -434,14 +379,13 @@ export class PlayerController {
     this.isApplyingRemote = true;
     try {
       // Позицию выставляем для play/pause/seek (rate её не несёт).
-      if (!pauseOnly && action !== 'rate' && Math.abs(v.currentTime - currentTime) > SEEK_EPSILON) {
+      if (action !== 'rate' && Math.abs(v.currentTime - currentTime) > SEEK_EPSILON) {
         v.currentTime = currentTime;
       }
-      this.nudger.abandon();
-      if (!pauseOnly && rate !== undefined) v.playbackRate = rate;
+      if (action === 'rate' && rate) v.playbackRate = rate;
       // Воспроизведение: последнее слово за отправителем, но не играем сквозь холд.
-      if (!paused && !this.heldByPeer()) this.tryPlay(v);
-      else v.pause();
+      if (action === 'play' && !this.heldByPeer()) this.tryPlay(v);
+      else if (action === 'pause') this.pauseRemote(v);
     } finally {
       this.releaseSoon();
     }
@@ -450,42 +394,64 @@ export class PlayerController {
   /** Попытка воспроизведения с обработкой отказа автоплея (Фаза 1). Голый catch
    *  раньше глотал отказ → позиция вставала, но play молча не срабатывал. */
   private tryPlay(v: HTMLVideoElement): void {
-    void v.play().catch((e: DOMException) => { if (e.name === 'NotAllowedError' && !this.desiredPaused) this.onAutoplayBlocked(); });
+    const request = ++this.playbackRequest;
+    const echo: PlaybackEcho | null = v.paused ? { action: 'play' } : null;
+    if (echo) this.playbackEchoes.push(echo);
+    const pending = v.play();
+    const transitioned = !v.paused;
+    void pending.catch((error: unknown) => {
+      // Policy-denied play creates no event. An accepted play interrupted by a
+      // pause still queues its play event, so its expectation must survive AbortError.
+      const index = echo ? this.playbackEchoes.indexOf(echo) : -1;
+      if (!transitioned && index !== -1) this.playbackEchoes.splice(index, 1);
+      if (this.video !== v || request !== this.playbackRequest) return;
+      // Rapid pause/play can abort an outstanding play promise; this is not an
+      // autoplay-policy failure and must not arm an unsolicited resume gesture.
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      this.onAutoplayBlocked();
+    });
   }
 
   /** Автоплей заблокирован политикой браузера: тост + разовые слушатели жеста
    *  (клик/клавиша) на документе → повторить play, когда пользователь взаимодействует. */
   private onAutoplayBlocked(): void {
-    if (this.awaitingGesture) return;
+    if (this.awaitingGesture || !this.video?.paused) return;
     this.awaitingGesture = true;
     const msg: NoticeMsg = {
       kind: 'notice',
-      text: tr('Автовоспроизведение заблокировано — кликните по странице или нажмите ▶'),
+      text: 'Автовоспроизведение заблокировано — кликните по странице или нажмите ▶',
     };
     browser.runtime.sendMessage(msg).catch(() => { /* SW перезапускается */ });
     const retry = () => {
-      document.removeEventListener('pointerdown', retry, true);
-      document.removeEventListener('keydown', retry, true);
-      this.awaitingGesture = false;
-      this.gestureRetry = null;
+      this.cancelAutoplayRetry();
       const v = this.video;
-      if (v && v.paused && !this.desiredPaused && !this.heldByPeer()) void v.play().catch(() => { /* всё ещё нельзя */ });
+      if (v && v.paused && !this.heldByPeer()) this.tryPlay(v);
     };
-    this.gestureRetry = retry;
+    this.autoplayRetry = retry;
     document.addEventListener('pointerdown', retry, { once: true, capture: true });
     document.addEventListener('keydown', retry, { once: true, capture: true });
   }
 
+  private cancelAutoplayRetry(): void {
+    this.playbackRequest++;
+    if (this.autoplayRetry) {
+      document.removeEventListener('pointerdown', this.autoplayRetry, { capture: true });
+      document.removeEventListener('keydown', this.autoplayRetry, { capture: true });
+      this.autoplayRetry = null;
+    }
+    this.awaitingGesture = false;
+  }
+
   /** Партнёр буферизуется — встаём; возобновился — играем (если нет других холдов) (Фаза 2). */
   applyBufferControl(buffering: boolean): void {
-    this.desiredPaused ??= this.video?.paused ?? true;
+    if (!this.video || this.isAdActive) return; // во время своей рекламы паузу не трогаем
     this.pausedByPeerBuffer = buffering;
     this.applyHold();
   }
 
   /** Партнёр в рекламе — встаём; закончилась — играем (если нет других холдов) (Фаза 3). */
   applyAdControl(ad: boolean): void {
-    this.desiredPaused ??= this.video?.paused ?? true;
+    if (!this.video || this.isAdActive) return; // своя реклама — наш <video> её и показывает
     this.pausedByPeerAd = ad;
     this.applyHold();
   }
@@ -493,12 +459,12 @@ export class PlayerController {
   /** Применить технический холд буфера/рекламы: пауза пока холд активен, иначе — возобновить. */
   private applyHold(): void {
     const v = this.video;
-    if (!v || this.isAdActive) return;
-    const held = this.heldByPeer() || (this.desiredPaused ?? v.paused);
-    if (held === v.paused) return; // уже в нужном состоянии
+    if (!v) return;
+    const held = this.heldByPeer();
+    if (held === v.paused) return; // held → paused; released → playing
     this.isApplyingRemote = true;
     try {
-      if (held) v.pause();
+      if (held) this.pauseRemote(v);
       else this.tryPlay(v); // снятие холда: play с жест-фолбэком при блоке автоплея
     } finally {
       this.releaseSoon();

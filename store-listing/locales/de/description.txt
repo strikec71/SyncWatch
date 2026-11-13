@@ -1,0 +1,28 @@
+Gemeinsam Videos ansehen: synchronisierte Wiedergabe für bis zu 10 Personen.
+
+Synchronisiere Wiedergabe, Pause, Sprünge und Geschwindigkeit. Im Solo-Modus kannst du unabhängig weiterschauen und anschließend zur Synchronisierung zurückkehren, ohne Raum oder Chat zu verlassen.
+
+Im normalen Modus teilen sich Steuerung, Teilnehmer und Chat ein Panel. Im Vollbild verteilen sich die Panels am Videorand. Eingehende Nachrichten können zusätzlich als ausblendender Text oberhalb des Untertitelbereichs erscheinen.
+
+So startest du
+1. Installiere die Erweiterung in jedem teilnehmenden Browser und öffne dasselbe Video, auf das alle zugreifen können.
+2. Wähle Raum erstellen und danach Einladen. Beim Erstellen wirst du automatisch verbunden.
+3. Öffne die Einladung im zweiten Browser und gib den Relay-Server in den Einstellungen frei. Der Standardserver ist enthalten; ein SyncWatch-Konto oder eigener Server ist nicht erforderlich.
+
+Funktioniert mit kompatiblen HTML-Videoplayern. Alle benötigen einen eigenen Zugang zum Video, gegebenenfalls mit Abonnement. SyncWatch stellt keine Videos bereit, umgeht keine Zugangsbeschränkungen und garantiert keine Unterstützung jeder Website. Falls Autoplay blockiert wird, klicke auf Wiedergabe.
+
+An deinen Raum gesendete Daten
+• Der Raumcode und dein gewählter Anzeigename.
+• Wiedergabebefehle, Position, Geschwindigkeit sowie Puffer- oder Werbestatus.
+• Die URL der Videoseite und die gewählte Folge oder Audiospur, sofern unterstützt.
+• Chatnachrichten mit bis zu 200 Zeichen.
+• Eine temporäre Verbindungskennung, die für jede Verbindung neu vergeben wird.
+
+Der Relay-Server leitet diese Informationen an andere Teilnehmende im selben Raum weiter. Der Standard-Relay-Server läuft auf Cloudflare Workers. Du kannst in den Einstellungen auch einen anderen vertrauenswürdigen Relay-Server auswählen oder einen aus einer Einladung freigeben. Der Relay-Server kann die Nachrichten im Raum lesen; sie sind nicht Ende-zu-Ende-verschlüsselt.
+
+SyncWatch hat kein Kontensystem, keine Werbung, keine Nutzungsanalyse und keine Tracking-Skripte. Deine Daten werden nicht verkauft. Wähle einen Anzeigenamen und Chatnachrichten, die du mit allen in deinem Raum teilen möchtest.
+
+Datenschutzerklärung: https://syncwatch-signal.strikec71.workers.dev/privacy?lang=de
+
+https://github.com/strikec71/SyncWatch
+https://github.com/strikec71/SyncWatch/issues

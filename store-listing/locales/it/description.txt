@@ -1,0 +1,28 @@
+Guardate video insieme: riproduzione sincronizzata per un massimo di 10 persone.
+
+Sincronizza riproduzione, pausa, spostamenti nel video e velocità. La modalità singola consente di guardare in autonomia e poi tornare alla sincronizzazione senza lasciare la stanza o la chat.
+
+In modalità normale, controlli, partecipanti e chat sono raccolti in un pannello. A schermo intero, i pannelli si distribuiscono lungo i bordi del video. I messaggi ricevuti possono anche apparire come testo che svanisce sopra l’area dei sottotitoli.
+
+Come iniziare
+1. Installa l’estensione nel browser di ogni partecipante e apri lo stesso video accessibile a tutti.
+2. Crea una stanza, poi invia un invito. La creazione della stanza ti connette automaticamente.
+3. Apri l’invito nel secondo browser e autorizza il server nelle impostazioni. Il server predefinito è incluso; non servono un account SyncWatch né un server da configurare.
+
+Funziona con lettori video HTML compatibili. Ogni partecipante deve avere il proprio accesso al video, compreso l’eventuale abbonamento richiesto. SyncWatch non fornisce video, non aggira restrizioni di accesso e non garantisce il supporto di tutti i siti. Se la riproduzione automatica è bloccata, premi Riproduci.
+
+Dati inviati alla tua stanza
+• Il codice della stanza e il nome visualizzato che hai scelto.
+• I comandi di riproduzione, la posizione, la velocità e lo stato di buffering o della pubblicità.
+• L’URL della pagina video e l’episodio o la traccia audio selezionati, quando supportati.
+• I messaggi della chat, fino a 200 caratteri.
+• Un identificatore di connessione temporaneo, assegnato a ogni connessione.
+
+Il relay invia queste informazioni agli altri partecipanti della stessa stanza. Il relay predefinito viene eseguito su Cloudflare Workers. Puoi anche scegliere un altro relay affidabile nelle Impostazioni o autorizzarne uno da un invito. Il relay può leggere i messaggi della stanza, che non sono crittografati end-to-end.
+
+SyncWatch non ha un sistema di account, pubblicità, analisi di utilizzo o script di tracciamento. Non vende i tuoi dati. Scegli un nome visualizzato e contenuti della chat che sei disposto a condividere con tutte le persone nella tua stanza.
+
+Informativa sulla privacy: https://syncwatch-signal.strikec71.workers.dev/privacy?lang=it
+
+https://github.com/strikec71/SyncWatch
+https://github.com/strikec71/SyncWatch/issues

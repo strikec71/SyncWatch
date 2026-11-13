@@ -1,4 +1,11 @@
 {
-  "extensionDescription": { "message": "Смотрите видео вместе: синхронизация воспроизведения, чат и до 10 участников в комнате." },
-  "actionTitle": { "message": "SyncWatch — показать или скрыть панель" }
+  "extensionName": {
+    "message": "SyncWatch"
+  },
+  "extensionDescription": {
+    "message": "Смотрите видео вместе: синхронное воспроизведение для группы до 10 человек."
+  },
+  "actionTitle": {
+    "message": "SyncWatch — показать/скрыть панель"
+  }
 }

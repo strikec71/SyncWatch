@@ -1,0 +1,69 @@
+name: Verify SyncWatch
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  extension:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - run: npm ci
+        working-directory: extension
+      - run: npm run typecheck
+        working-directory: extension
+      - run: npm test
+        working-directory: extension
+      - run: npm run package
+        working-directory: extension
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extension-packages
+          path: extension/dist/packages/*.zip
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+        working-directory: server
+      - run: npx tsc --noEmit
+        working-directory: server
+      - run: npm test
+        working-directory: server
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - run: npm ci
+        working-directory: extension
+      - name: Check runner browser
+        run: test -x /usr/bin/google-chrome
+      - run: npm run test:ui
+        working-directory: extension
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          HUD_SHOTS: ${{ runner.temp }}/syncwatch-hud
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hud-browser-checks
+          path: ${{ runner.temp }}/syncwatch-hud/*.png

@@ -1,123 +1,55 @@
-# SyncWatch development specification
+# SyncWatch development guide
 
-Current extension: **0.10.0**, Glass Lounge with English/Russian language selection.
-Current server: **0.4.1**, localized invitation/privacy pages; room and presence
-protocols remain compatible. See docs/releases/STATUS.md for actual deployment,
-GitHub release and Chrome Web Store state. Uploaded or submitted is not published.
+Current implementation: HUD redesign, November 2026. Read PRODUCT.md and DESIGN.md before UI work; docs/REDESIGN_ASSESSMENT.md is a historical assessment of the preceding interface.
 
-SyncWatch synchronizes HTML video for up to 10 participants. Video/audio stay at
-the original site. Release packages embed the verified SyncWatch Cloudflare relay;
-users may choose their own. Existing server preferences are never replaced.
+## Packages and commands
 
-## Commands
+- `extension/`: TypeScript, esbuild, WebExtension polyfill. `npm run typecheck`, `npm test`, `npm run test:ui`, `npm run build`. Builds to `dist/chrome` and `dist/firefox`.
+- `server/`: Cloudflare Worker + Room Durable Object. `npm test`, `./node_modules/.bin/tsc --noEmit`, `npm run dev`. Deployment is a separate action; use `wrangler deploy --dry-run` for bundle validation.
 
-Use Node.js 24; run npm ci separately in extension/ and server/.
+Load unpacked Chrome from `extension/dist/chrome`; load a Firefox temporary add-on from `extension/dist/firefox/manifest.json`. Reload the extension and video tabs after a build. Permanent Firefox distribution needs AMO signing. See README.md and docs/PUBLISHING.md.
 
-- extension: npm run verify; npm run build; npm run test:browser.
-- extension: npm run package requires Info-ZIP and verifies versions/types/tests.
-- server: npm run verify; npm run dev for ws://localhost:8787.
-- server: npm run deploy only within an authorized deployment task.
+## Current scope
 
-Read README.md, docs/LOCALIZATION.md, docs/SELF_HOST.md and docs/PUBLISHING.md.
-Historical audits are evidence about old revisions, not the current specification.
+- Synchronize playback and supported page/episode/audio selection for up to ten participants. No media catalogue or A/V streaming.
+- Five random characters for generated room codes; custom codes are case-sensitive ASCII letters/digits, `-` or `_`, maximum twenty. Shared validation lives in `shared/room-code.ts` and is enforced before server room allocation.
+- Create immediately connects. Invitations are available after connection and carry that tab's active relay, not another tab's saved default.
+- Plain-text chat, 200-character limit, bounded session history and client/server rate limits. Quick messages, friends/presence and theme selection have been removed.
+- Default English, selectable 19 locales including Arabic RTL. Shared interface strings live in `shared/locales/*.json`, selected through `shared/i18n.ts`; `npm run localize` generates store metadata.
+- Default relay: `wss://syncwatch-signal.strikec71.workers.dev` (since 0.12.0). Custom relays and invitations require approval in the extension-owned Settings page. Local relay: `ws://localhost:8787`.
 
 ## Architecture
 
-content/player.ts owns one active video per frame. Universal detection traverses
-open shadow roots; adapters.ts supports YouTube, jut.su, PlayerJS, Kodik and Alloha.
-Current real sites must be tested separately from fixtures.
+`content player → background per-tab session → Room relay → background peer → content player`.
 
-background/state.ts owns sessions keyed by tabId: room, server, roster, active frame,
-mode and revision. Global preferences are defaults; never overwrite an active tab's
-room/server with another tab's defaults. persistence.ts stores intentions in
-storage.session across worker suspension; full browser restart clears that storage.
+- `background/state.ts`: session registry keyed by tab; the active video frame, relay, room and socket belong to the session. Global settings are defaults, not current session identity.
+- `background/connection.ts`: connection epochs, stale-socket guards, reconnect/backoff/watchdog, explicit cancellation, six-hour idle suspension/resume. A full room is a stable error until manual retry.
+- `background/sync.ts`: rights, state snapshots, drift, buffering/ad propagation. `background/nav.ts`: page/player selection synchronization. `background/presence.ts` is VIDEO availability aggregation and must stay; it is not the removed social presence feature.
+- `content/player.ts`: adapters, video events, remote application, media-event echo expectations, autoplay recovery and drift. `adapters.ts` supports explicit player integrations with a generic video fallback.
+- `content/overlay.ts`: UI orchestrator. `hud-layer.ts`: one Shadow DOM/top-layer host and independent surface sleep/wake. `hud-styles.ts` and `hud-icons.ts`: shared visual system. `overlay-template.ts`: structure. `overlay-chat.ts`, `chat-bubbles.ts`, `banner.ts`, `hud-toasts.ts`: surface behavior.
+- `background/hud-routing.ts`: fullscreen presenter ownership, mirrored UI state and focused chat delivery.
+- `content/frame-presenter.ts`: delegates presentation down the fullscreen iframe chain.
+- `content/index.ts`: all-frame entry, presenting-frame HUD lifecycle, iframe fullscreen chat shortcut bridge. Bare Enter opens chat only while eligible; input stops player shortcuts and respects IME.
+- `shared/messages.ts`: runtime contracts. `shared/protocol.ts`: validated wire contracts used by client and server. `shared/chat.ts`: common chat limits.
+- `server/src/index.ts`: WebSocket routes, 19-language invitation/privacy utility pages and release metadata. `roomLogic.ts`: pure permission/host decisions; `room.ts`: transport enforcement.
 
-connection.ts owns connecting/joined/retrying/error/idle/disconnected phases.
-WebSocket open is not confirmed JOIN. Backoff resets after ROSTER. Full rooms and
-protocol failures must not retry forever. Old socket events cannot alter a newer
-session. Background owns reconnect; UI only displays state and explicit actions.
+## Invariants
 
-sync.ts relays ordered commands/snapshots. roster.ts aggregates all non-detached
-participants' buffer/ad holds and clears them on departure/disconnect/mode changes.
-The Room Durable Object requires JOIN within 10 seconds, limits frequency/size and
-removes stale clients with an independent alarm before checking capacity.
+1. Every socket callback verifies it still belongs to the session. Async connect completion must not undo Disconnect.
+2. Match remote playback-generated events precisely. Do not reinstate a blanket 400ms play/pause suppression window: it loses legitimate rapid local toggles. Do not swallow local playback through a stale action/position echo match.
+3. Up to two participants have symmetric controls. At three or more, host/granted controllers may play/seek/change speed or content; synchronized pause remains available to anyone. Solo does not broadcast or apply playback, but keeps room chat.
+4. Never compensate playback position using another computer's wall-clock timestamp. Clocks are not synchronized. Drift follows the host; only non-host participants correct.
+5. Initial page/selection reports establish a baseline, never broadcast it. During a content transition, defer state intended for another document until the new player is ready. Direct snapshots send page, selection, then playback state.
+6. Incoming names, text and URL-derived room codes are untrusted. Use `textContent`, validate messages, escape server HTML, and stamp sender identity at the relay.
+7. All HUD surfaces share the manual top-layer host and fullscreen restacking. Do not add unrelated fixed widgets that disappear behind iframe fullscreen.
+8. Keyboard opening/focus is immediate. Do not add animation to player commands or chat keyboard actions. Transform/opacity motion must respect reduced motion.
 
-## Synchronization invariants
+## Tests and release
 
-1. Server revisions and acknowledgements order STATE/NAV, including simultaneous
-   optimistic actions. Never order clients using their wall clocks. Server rewrites
-   sender and revision.
-2. Up to two participants share control; at three or more, host/controller manages
-   playback. Any participant can request pause; pauseOnly never changes time/speed.
-3. Desired playback is separate from technical holds. Finishing buffering or ads
-   cannot undo a manual pause or another participant's outstanding hold.
-4. Remote commands and drift correction do not echo. Snapshots restore time, pause
-   and base speed; temporary nudger speed is not a new base rate.
-5. Advertisements are not content timelines: do not apply or snapshot content STATE
-   against an ad. The latest state waits until the local ad ends.
-6. Block time commands on content mismatch or during navigation. Missing episode/
-   audio selection sets contentMismatch instead of seeking on the wrong content.
-7. Readiness is reported for each source, even with a reused video. video-ready
-   identifies its own frame and does not depend on presence event ordering.
-8. A directed snapshot retains its request revision; stale asynchronous reads must
-   not be promoted to a newer revision.
+Vitest covers logic and queued media-event regressions, including a two-peer sync pipeline. `test:ui` exercises real DOM and fullscreen in headless Chrome with mocked WebExtension transport, including a cross-origin fullscreen iframe. This does not replace installed-browser testing on real player sites.
 
-## UI and localization
+New server migration v3 retires the old Presence class/storage. Public utility pages and relay constraints require the updated Worker. Keep manifest versions and published Firefox update metadata aligned at actual release time; do not claim an update-banner component exists (it does not).
 
-The panel uses closed Shadow DOM. overlay-shell.ts manages tabs/appearance;
-shared/appearance.ts normalizes preferences; content/appearance.ts applies shared
-tokens to the panel, banners, bubbles and wheel. The mini launcher is 52px.
+## Security work (14 November 2026)
 
-Language selection is en/ru/system, persisted through the existing background
-writer. Russian browser locales resolve to Russian; all others use English.
-Use shared/i18n.ts and its bundled catalog. Translate only application text;
-user names/chat/URLs/codes stay verbatim and are inserted as textContent.
-Only initial trusted template nodes are bound for in-place updates. Do not rebuild
-an active panel or clear drafts/unread state when language changes. Appearance
-reset preserves language and connection preferences. See docs/LOCALIZATION.md.
-
-fullscreen.ts is a MAIN-world document_start entry without extension API/session
-access. It redirects video/iframe fullscreen into an existing container during the
-original gesture and restores styles on exit. native-fullscreen.ts supplies the
-small mouse/keyboard-accessible button and accepts only a public locale event.
-content/ui.ts chooses the top document normally and active leaf frame in fullscreen.
-floating-layer.ts moves/restacks popover hosts; passive updates go to all frames,
-player commands to the active frame only. Respect system reduced motion.
-
-## Invitations, friends, chat and privacy
-
-Generated watch-<32 hex> room codes contain 128 random bits and are access secrets.
-Short manual codes are open/guessable. There are no accounts, passwords, host entry
-approval or participant removal. Invitation entry requires explicit confirmation
-of server/room; links cannot silently replace defaults in other tabs. Formats are
-video#syncwatch=...&s=..., marked /join#r=...&s=..., and /r/<code>.
-
-Automatic navigation stays on the viewing origin; leaving it enables solo mode.
-New non-video pages are not broadcast. Strip known auth/tracking parameters and
-fragments while preserving content parameters; this is not universal secret detection.
-
-Chat is limited to 200 characters, one message/second across text/quick messages,
-and 50 messages in session memory. Failed sends preserve drafts and are not logged.
-Quick-message autopause sends pauseOnly, never an ad timeline; solo pause is local.
-
-Presence identity is a SHA-256 public P-256 key ID. Requests are signed with server,
-body, timestamp and nonce binding. The private key stays local. Separate friend
-invitation tokens last 7 days; new tokens replace old. Mutations/acks serialize to
-prevent lost writes or re-adding removed friends. Status TTL is 150 seconds;
-confirmations live until ack or 14 days. Server-visible access-list hashes do not
-hide the social graph from its operator. Disabling sharing revokes presence.
-
-Privacy must disclose URLs, content choices, room codes, names, chat, presence and
-server/Cloudflare processing. HTTPS/WSS is transport encryption, not end-to-end.
-
-## Releases
-
-All browser API access uses shared/browser.ts. Check types/tests before packaging;
-CI checks extension, server and real Chromium separately. Browser fixtures replace
-transport and do not establish installed-extension/live-site acceptance.
-
-Do not move old tags. Publish the reviewed ZIP and SHA256SUMS against the exact
-release source. Keep GitHub release, server deployment, store review and store
-availability distinct. The owner requested automatic store publication for 0.10.0.
-Update the server's published-version notifier only after a build is available in
-the Chrome Web Store; /version is advisory, Chrome handles extension updates.
+Read docs/SECURITY_HARDENING.md before changing UI or transport. Never move chat text into the parent page DOM/window bridge. chat.html is extension-origin and capability-gated; settings.html must not be web-accessible. New relay approval requires exact extension settings sender. Page NAV is pinned to approved origin and a video-query allowlist. Server limits apply across message types, before dispatch; preserve JOIN deadlines, route binding, and alarm cleanup. Short room codes still lack independent admission secrets; relay still sees plaintext. Run both browser harnesses after boundary changes.

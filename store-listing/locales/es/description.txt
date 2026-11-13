@@ -1,0 +1,28 @@
+Disfruta de videos en compañía: reproducción sincronizada para hasta 10 personas.
+
+Sincroniza la reproducción, la pausa, los saltos y la velocidad. Mira por tu cuenta con el modo individual y vuelve a sincronizarte sin salir de la sala ni del chat.
+
+En el modo normal, los controles, participantes y chat comparten un panel. A pantalla completa, los paneles se sitúan en los bordes del vídeo. Los mensajes entrantes también pueden aparecer como texto que se desvanece sobre la zona de subtítulos.
+
+Primeros pasos
+1. Instala la extensión en el navegador de cada participante y abre el mismo vídeo al que todos tengan acceso.
+2. Pulsa Crear sala y después Invitar. Al crear una sala, te conectas automáticamente.
+3. Abre la invitación en el segundo navegador y autoriza su servidor en Configuración. El servidor predeterminado está incluido; no necesitas una cuenta de SyncWatch ni configurar un servidor propio.
+
+Funciona con reproductores de vídeo HTML compatibles. Cada participante necesita su propio acceso al vídeo y la suscripción que corresponda. SyncWatch no ofrece vídeos, no evita restricciones de acceso ni garantiza compatibilidad con todos los sitios. Si se bloquea la reproducción automática, pulsa Reproducir.
+
+Datos enviados a tu sala
+• El código de sala y el nombre visible que hayas elegido.
+• Los comandos de reproducción, la posición, la velocidad y el estado de carga o de anuncios.
+• La URL de la página del video y el episodio o la pista de audio seleccionados, cuando sean compatibles.
+• Mensajes de chat de hasta 200 caracteres.
+• Un identificador de conexión temporal, asignado en cada conexión.
+
+El servidor de retransmisión envía esta información a los demás participantes de la misma sala. El servidor predeterminado se ejecuta en Cloudflare Workers. También puedes elegir otro servidor de confianza en Ajustes o autorizar uno desde una invitación. El servidor puede leer los mensajes de la sala; no están cifrados de extremo a extremo.
+
+SyncWatch no tiene sistema de cuentas, publicidad, analítica ni scripts de seguimiento. No vende tus datos. Elige un nombre visible y un contenido de chat que no te importe compartir con todos los miembros de tu sala.
+
+Política de privacidad: https://syncwatch-signal.strikec71.workers.dev/privacy?lang=es
+
+https://github.com/strikec71/SyncWatch
+https://github.com/strikec71/SyncWatch/issues

@@ -1,24 +1,25 @@
 {
   "name": "syncwatch-extension",
-  "version": "0.10.0",
+  "version": "0.12.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node esbuild.config.mjs",
-    "build:chrome": "node esbuild.config.mjs --chrome",
+    "build": "npm run localize && node esbuild.config.mjs",
+    "build:chrome": "npm run localize && node esbuild.config.mjs --chrome",
+    "build:firefox": "npm run localize && node esbuild.config.mjs --firefox",
     "watch": "node esbuild.config.mjs --chrome --watch",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "package": "npm run verify && npm run build && node scripts/package.mjs",
-    "verify": "npm run typecheck && npm test",
-    "test:browser": "node ../docs/audit/fullscreen-check.mjs && node ../docs/audit/design-check.mjs"
+    "package": "npm run build && node scripts/package.mjs",
+    "test:ui": "node scripts/test-hud.mjs",
+    "test:extension": "node scripts/test-extension.mjs",
+    "localize": "node scripts/localize.mjs"
   },
   "devDependencies": {
     "@types/chrome": "^0.0.270",
     "esbuild": "^0.28.2",
-    "playwright": "^1.64.1",
     "typescript": "^5.6.2",
-    "vitest": "^5.0.5"
+    "vitest": "^4.1.12"
   },
   "dependencies": {
     "webextension-polyfill": "^0.12.0"

@@ -1,0 +1,12 @@
+SyncWatch
+
+Watch videos together: synchronized playback for up to 10 people.
+
+SyncWatch synchronizes video playback and provides room chat. It does not stream the video or audio you watch.
+
+Create room · Join room · Invite
+Chat · Viewing mode · Participants
+
+The relay sends this information to other participants in the same room. The default relay runs on Cloudflare Workers. You can also choose a different trusted relay in Settings or approve one from an invitation. The relay can read room messages; they are not end-to-end encrypted.
+
+SyncWatch has no account system, advertising, analytics or tracking scripts. It does not sell your data. Choose a display name and chat content you are comfortable sharing with everyone in your room.
