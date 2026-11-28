@@ -1,6 +1,6 @@
 # SyncWatch development guide
 
-Current implementation: HUD redesign, November 2026. Read PRODUCT.md and DESIGN.md before UI work; docs/REDESIGN_ASSESSMENT.md is a historical assessment of the preceding interface.
+Current implementation: HUD redesign with 0.12.2 client fixes, November 2026. Read PRODUCT.md and DESIGN.md before UI work; docs/REDESIGN_ASSESSMENT.md is a historical assessment of the preceding interface.
 
 ## Packages and commands
 
@@ -16,7 +16,7 @@ Load unpacked Chrome from `extension/dist/chrome`; load a Firefox temporary add-
 - Create immediately connects. Invitations are available after connection and carry that tab's active relay, not another tab's saved default.
 - Plain-text chat, 200-character limit, bounded session history and client/server rate limits. Quick messages, friends/presence and theme selection have been removed.
 - Default English, selectable 19 locales including Arabic RTL. Shared interface strings live in `shared/locales/*.json`, selected through `shared/i18n.ts`; `npm run localize` generates store metadata.
-- Default relay: `wss://syncwatch-signal.strikec71.workers.dev` (since 0.12.0). Custom relays and invitations require approval in the extension-owned Settings page. Local relay: `ws://localhost:8787`.
+- Default relay: `wss://syncwatch-signal.strikec71.workers.dev` (since 0.12.0). Custom relays and invitations require explicit approval in the settings form inside the widget; invitation approval then connects immediately. Local relay: `ws://localhost:8787`.
 
 ## Architecture
 
@@ -52,4 +52,4 @@ New server migration v3 retires the old Presence class/storage. Public utility p
 
 ## Security work (14 November 2026)
 
-Read docs/SECURITY_HARDENING.md before changing UI or transport. Never move chat text into the parent page DOM/window bridge. chat.html is extension-origin and capability-gated; settings.html must not be web-accessible. New relay approval requires exact extension settings sender. Page NAV is pinned to approved origin and a video-query allowlist. Server limits apply across message types, before dispatch; preserve JOIN deadlines, route binding, and alarm cleanup. Short room codes still lack independent admission secrets; relay still sees plaintext. Run both browser harnesses after boundary changes.
+Read docs/SECURITY_HARDENING.md before changing UI or transport. Never move chat text into the parent page DOM/window bridge. chat.html is extension-origin and capability-gated; the standalone settings page is not packaged. New relay approval requires an explicit trusted widget save. Page NAV is pinned to its approved origin and a video-query allowlist, with one initial host-directed public-HTTPS alignment within sixty seconds of explicit room entry. Server limits apply across message types, before dispatch; preserve JOIN deadlines, route binding, and alarm cleanup. Short room codes still lack independent admission secrets; relay still sees plaintext. Run both browser harnesses after boundary changes.

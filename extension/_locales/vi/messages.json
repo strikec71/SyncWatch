@@ -1,9 +1,9 @@
 {
   "extensionName": {
-    "message": "SyncWatch"
+    "message": "SyncWatch — Cùng xem video"
   },
   "extensionDescription": {
-    "message": "Cùng xem video: đồng bộ phát cho tối đa 10 người."
+    "message": "Xem video cùng bạn bè: đồng bộ phát và trò chuyện cho tối đa 10 người. Không cần tài khoản SyncWatch."
   },
   "actionTitle": {
     "message": "SyncWatch — hiện/ẩn bảng điều khiển"

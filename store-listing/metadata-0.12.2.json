@@ -1,0 +1,26 @@
+{
+  "version": "0.12.2",
+  "status": "prepared-locally-not-submitted",
+  "date": "2026-11-28",
+  "defaultRelay": "wss://syncwatch-signal.strikec71.workers.dev",
+  "packages": [
+    {
+      "browser": "chrome",
+      "version": "0.12.2",
+      "bytes": 268531,
+      "sha256": "219272a54f7e757585b482cab805f84ee99052d7a81624aa8c66bd2b8e8d5104",
+      "locales": 19,
+      "files": 29
+    },
+    {
+      "browser": "firefox",
+      "version": "0.12.2",
+      "bytes": 268616,
+      "sha256": "7d234cc3f5effe84a37d9dfcac307261a3d3a23a4df90405e750f025d70b6ff9",
+      "locales": 19,
+      "files": 29
+    }
+  ],
+  "automatedTestsRun": false,
+  "workerDeployRequired": false
+}

@@ -1,1 +1,9 @@
-No SyncWatch account/payment required. Use two Chrome profiles with the extension and the same accessible HTML video. The default relay is included. Profile 1: Create room, then Invite. Profile 2: open the invite and approve its relay in Settings. Test play/pause/seek/speed, chat, Solo and fullscreen. In fullscreen, Enter opens chat; Enter sends or closes an empty input; Esc exits input. The visible language selector offers 19 locales. Click Play if autoplay is blocked.
+No SyncWatch account, payment or credentials are required. Each participant needs their own access to the original video. The default relay is included.
+
+Install in two Chrome profiles and open the same accessible HTML video in each. Use an actual video watch page, not YouTube Home/search or Google Search: the full widget appears only after a visible player is detected. A short no-player notice is expected otherwise.
+
+Profile 1: choose Create room, which connects automatically, then Invite. Profile 2: open the invitation, verify room/server in the widget, save settings and choose Join room. All settings stay inside the widget; no standalone settings tab is opened.
+
+Check play/pause/seek/speed, room chat, Solo and fullscreen. Click the chat input to type in either mode. Bare Enter opens chat only in fullscreen; Enter sends, empty Enter closes input, and Esc exits input. Click Play if site autoplay is blocked.
+
+Drag noninteractive areas to move the window. The header button after Settings minimizes/restores it. In fullscreen the three translucent panels can be dragged independently. The visible language selector offers 19 locales.

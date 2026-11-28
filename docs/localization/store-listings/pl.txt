@@ -1,6 +1,6 @@
-SyncWatch
+SyncWatch — Oglądajcie filmy razem
 
-Oglądajcie filmy razem: zsynchronizowane odtwarzanie dla maksymalnie 10 osób.
+Oglądaj filmy ze znajomymi: synchronizacja i czat dla maksymalnie 10 osób. Bez konta SyncWatch.
 
 SyncWatch synchronizuje odtwarzanie filmów i udostępnia czat pokoju. Nie przesyła oglądanego obrazu ani dźwięku.
 

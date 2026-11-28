@@ -5,6 +5,7 @@ const settings: any = { serverUrl:'',room:'',deviceName:'Alex',driftThreshold:2,
 let status: any = {connected:false,connectionState:'disconnected',peerPresent:false,room:'',deviceName:'Alex',peerName:'',peers:[],amHost:false,amController:false,detached:false,self:-1};
 const sent: any[] = [];
 let log: any[] = [];
+let detectedVideo = false;
 let delayedSave: (()=>void)|null=null;
 const children=new Set<Window>();
 const privateTokens=new Map<string,'chat'|'captions'>();
@@ -42,7 +43,8 @@ const api={
       case 'open-settings':return {ok:true};
       case 'get-status':return structuredClone(status);
       case 'get-chat-log':return {entries:structuredClone(log)};
-      case 'query-video':return {available:true};
+      case 'video-presence':if(new URL(location.href).searchParams.has('detector')){detectedVideo=message.present;emit({kind:'video-availability',available:detectedVideo});}return {ok:true};
+      case 'query-video':return {available:new URL(location.href).searchParams.has('detector')?detectedVideo:!new URL(location.href).searchParams.has('no-video')};
       case 'query-chat-availability':return {enabled:false};
       case 'connect':
         status={...status,connectionState:'connecting',room:message.room,serverUrl:message.serverUrl};emit({kind:'status',...status});

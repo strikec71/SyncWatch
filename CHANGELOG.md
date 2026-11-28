@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.12.2 — patch preparation, 28 November 2026
+
+- Recover video availability after repeated reloads and failed early notifications; add top-frame availability recovery and injection into related player frames.
+- Accept an invitation with one Join room action in its settings form: approve/save the relay and connect without a second manual Join. Keep invitation controls available before video detection.
+- Align a newly joined participant with the host's page, including an initial cross-site transition. Limit this to one directed host snapshot within sixty seconds of explicit connection; then pin navigation to that site. Preserve public-HTTPS filtering, solo mode and stale-connection guards.
+- TypeScript and Chrome/Firefox build checked. Automated tests were not run at the owner's earlier request; reproduction on the reported live site remains unverified.
+
+## 0.12.1 — release preparation, 16 November 2026
+
+- Move settings into the widget and remove the standalone settings page from packaged extensions. Keep the room code in connection controls only.
+- Fix mouse input in private chat and preserve page interaction outside the windowed widget. Bare Enter opens chat only in fullscreen.
+- Add window minimization and dragging from noninteractive areas; allow independent dragging of all three fullscreen panels.
+- Add dark translucent fullscreen surfaces, safer default insets and narrow-window layouts that keep the composer visible.
+- Mount the full interface only after detecting a visible video player. Ignore hidden/preloaded media and catalog previews; exclude Google Search and YouTube catalogs while retaining supported watch/Shorts/live/embed pages.
+- Reconcile eligibility during SPA navigation and detach unavailable players. Show a localized explanatory toast when no player is detected.
+- Add regression coverage for actual DOM detection, catalog/search policy, SPA transitions, settings, clicking, dragging and minimization.
+
+Prepared local Chrome and Firefox ZIPs; this entry does not announce store submission, publication or Firefox signing.
+
 ## 0.12.0 — release preparation, 14 November 2026
 
 This entry describes the current source and prepared packages. It does not announce store approval or Firefox signing. The HUD redesign began in 0.11.0 and is included here with its subsequent fixes and security work.

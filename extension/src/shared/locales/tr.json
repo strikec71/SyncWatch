@@ -87,7 +87,7 @@
   "notifications": "Bildirimler",
   "privateChat": "SyncWatch özel sohbet",
   "privateMessages": "SyncWatch mesajları",
-  "extensionDescription": "Videoları birlikte izleyin: 10 kişiye kadar senkronize oynatma.",
+  "extensionDescription": "Arkadaşlarınızla video izleyin: 10 kişiye kadar senkronize oynatma ve sohbet. SyncWatch hesabı gerekmez.",
   "actionTitle": "SyncWatch — paneli göster/gizle",
   "interrupted": "Bağlantı kesintiye uğradı. Yeniden bağlanılıyor…",
   "ownAd": "Sizde reklam oynatılıyor. Oda bekliyor.",
@@ -135,5 +135,7 @@
   "privacyAnalytics": "SyncWatch hesap sistemi, reklam, analiz veya izleme betikleri içermez. Verilerinizi satmaz. Odanızdaki herkesle paylaşmakta sakınca görmediğiniz bir görünen ad ve sohbet içeriği seçin.",
   "privacyContactHeading": "Değişiklikler ve iletişim",
   "privacyContact": "Veri işleme şekli değiştiğinde bu sayfayı ve yürürlük tarihini güncelleriz. Gizlilikle ilgili sorular:",
-  "participant": "Katılımcı"
+  "participant": "Katılımcı",
+  "videoNotFound": "Video oynatıcı bulunamadı. SyncWatch bileşenini kullanmak için video içeren bir sayfa açın.",
+  "extensionName": "SyncWatch — Birlikte video izleyin"
 }

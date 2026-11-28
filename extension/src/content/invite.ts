@@ -2,7 +2,7 @@ import { isValidRoomCode, normalizeRoomCode } from '../shared/room-code';
 import { normalizeRelayUrl } from '../shared/security';
 import { t } from '../shared/i18n';
 export interface InviteCandidate {room:string;serverUrl?:string;}
-/** A URL is an untrusted proposal. Never persist or connect until extension-page approval. */
+/** A URL is an untrusted proposal. Never persist or connect until explicit approval in the widget. */
 export function handleInvite(offer:(candidate:InviteCandidate)=>void,notify:(text:string,error?:boolean)=>void):void {
   if(window.top!==window)return;
   const params=new URLSearchParams(location.hash.slice(1));

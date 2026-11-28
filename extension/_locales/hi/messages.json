@@ -1,9 +1,9 @@
 {
   "extensionName": {
-    "message": "SyncWatch"
+    "message": "SyncWatch — साथ मिलकर वीडियो देखें"
   },
   "extensionDescription": {
-    "message": "साथ मिलकर वीडियो देखें: अधिकतम 10 लोगों के लिए सिंक किया गया प्लेबैक।"
+    "message": "दोस्तों के साथ वीडियो देखें: अधिकतम 10 लोगों के लिए सिंक प्लेबैक और चैट। SyncWatch खाते की ज़रूरत नहीं।"
   },
   "actionTitle": {
     "message": "SyncWatch — पैनल दिखाएँ/छिपाएँ"

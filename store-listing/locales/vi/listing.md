@@ -1,9 +1,9 @@
-# vi — SyncWatch 0.12.0
+# vi — SyncWatch 0.12.1
 
-Destination: Chrome developer dashboard → Store listing → language vi.
+Destination: Chrome Web Store, locale vi.
 
-Name: SyncWatch (9 Unicode code points; manifest localized message).
-Short description: Cùng xem video: đồng bộ phát cho tối đa 10 người. (49 Unicode code points; packaged metadata).
-Long description: description.txt (2082 Unicode code points; dashboard limit observed 16000).
+Name: SyncWatch — Cùng xem video (26 Unicode code points; packaged metadata).
+Short description: Xem video cùng bạn bè: đồng bộ phát và trò chuyện cho tối đa 10 người. Không cần tài khoản SyncWatch. (101 Unicode code points; packaged metadata).
+Long description: description.txt (2204 Unicode code points).
 
-Translation is machine-assisted and semantically checked against the English claim set; no independent native-editor sign-off is claimed. All locales use the same capabilities, setup sequence and access/privacy limits. Global English screenshots can serve as fallback; localized images, when present, are listed in verification.md. This file is a preparation record, not evidence of dashboard saving.
+Machine-assisted localization checked against the actual 0.12.1 flow; no independent native-language review claimed. Publication status is recorded separately.

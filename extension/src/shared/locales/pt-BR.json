@@ -87,7 +87,7 @@
   "notifications": "Notificações",
   "privateChat": "Chat privado do SyncWatch",
   "privateMessages": "Mensagens do SyncWatch",
-  "extensionDescription": "Assistam a vídeos juntos: reprodução sincronizada para até 10 pessoas.",
+  "extensionDescription": "Assista a vídeos com amigos: reprodução sincronizada e chat para até 10 pessoas. Sem conta SyncWatch.",
   "actionTitle": "SyncWatch — mostrar/ocultar painel",
   "interrupted": "Conexão interrompida. Reconectando…",
   "ownAd": "Seu anúncio está sendo reproduzido. A sala está aguardando.",
@@ -135,5 +135,7 @@
   "privacyAnalytics": "O SyncWatch não tem sistema de contas, publicidade, análise de uso nem scripts de rastreamento. Ele não vende seus dados. Escolha um nome de exibição e um conteúdo para o chat que você se sinta à vontade para compartilhar com todos da sua sala.",
   "privacyContactHeading": "Alterações e contato",
   "privacyContact": "Atualizamos esta página e sua data de entrada em vigor quando o tratamento de dados muda. Dúvidas sobre privacidade:",
-  "participant": "Participante"
+  "participant": "Participante",
+  "videoNotFound": "Nenhum player de vídeo encontrado. Abra uma página com vídeo para usar o widget do SyncWatch.",
+  "extensionName": "SyncWatch — Assista a vídeos com amigos"
 }

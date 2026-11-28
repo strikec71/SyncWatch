@@ -1,6 +1,6 @@
-SyncWatch
+SyncWatch — Tonton video bersama
 
-Tonton video bersama: sinkronisasi pemutaran untuk hingga 10 orang.
+Tonton video bersama teman: pemutaran tersinkron dan obrolan hingga 10 orang. Tanpa akun SyncWatch.
 
 SyncWatch menyinkronkan pemutaran video dan menyediakan chat ruang. SyncWatch tidak menyiarkan video atau audio yang Anda tonton.
 

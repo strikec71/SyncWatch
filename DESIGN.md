@@ -10,13 +10,13 @@ The new mark is a split directional chevron, authored in `extension/icons/mark.s
 
 ## Composition
 
-Standard viewing uses one right-aligned window containing the room controls, participant list and chat. Long content scrolls inside the window; a short viewport never puts controls beyond an unreachable fixed edge.
+Standard viewing uses one right-aligned window containing the room controls, participant list and chat. Drag any noninteractive area to move the window. A header button after Settings minimizes it to the brand bar; the same button restores it. Long content scrolls inside the window; a short viewport never puts controls beyond an unreachable fixed edge.
 
-Fullscreen uses the same DOM surfaces:
+Fullscreen uses the same DOM surfaces, independently draggable and initially inset from the title and timeline controls:
 
-- Participants: top left, no background. Count, readable names, green sync/yellow solo states and the host crown.
-- Room controls: top right, transparent outline. Name, language, settings, primary room status, code field, grouped connection actions, then invitation and solo mode.
-- Chat: bottom left, transparent outline. Scrollable history and text composer.
+- Participants: top left, dark translucent background. Count, readable names, green sync/yellow solo states and the host crown.
+- Room controls: top right, dark translucent background and quiet outline. Name, language, settings, primary room status, code field, grouped connection actions, then invitation and solo mode.
+- Chat: bottom left, dark translucent background and quiet outline. Scrollable history and text composer.
 - Incoming captions: lower center, above the usual subtitle region, text only. At most three messages, each capped to two visible lines while the full text remains in history; reading time follows message length.
 - Playback interruption: above center, large white text and a simple state icon, no panel background.
 - Toasts: separate top-center region, with a readable transient surface and countdown line. Position is centralized in `hud-styles.ts` for the user's later placement review.
@@ -49,4 +49,4 @@ Use Emil/Animate for component feedback and interruption, Impeccable for operati
 
 ## Security boundaries
 
-Chat history, input and captions render in private extension-origin iframes. Their parent MessageChannel carries geometry/focus/mode only. The HUD shell uses a closed shadow root and rejects synthetic user actions. Settings and relay approval use the extension-owned settings page; invitations only propose values. Preserve these boundaries during future visual edits. See docs/SECURITY_HARDENING.md for coverage and limitations.
+Chat history, input and captions render in private extension-origin iframes. Their parent MessageChannel carries geometry/focus/mode only. The HUD shell uses a closed shadow root and rejects synthetic user actions. Settings and relay approval live inside the closed-shadow widget and require trusted user actions; invitations only propose values. No standalone settings page is packaged. Preserve these boundaries during future visual edits. See docs/SECURITY_HARDENING.md for coverage and limitations.

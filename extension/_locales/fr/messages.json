@@ -1,9 +1,9 @@
 {
   "extensionName": {
-    "message": "SyncWatch"
+    "message": "SyncWatch — Regardez des vidéos ensemble"
   },
   "extensionDescription": {
-    "message": "Regardez des vidéos ensemble : lecture synchronisée pour 10 personnes maximum."
+    "message": "Regardez des vidéos entre amis : lecture synchronisée et chat pour 10 personnes maximum. Sans compte SyncWatch."
   },
   "actionTitle": {
     "message": "SyncWatch — afficher/masquer le panneau"

@@ -1,13 +1,13 @@
-Gemeinsam Videos ansehen: synchronisierte Wiedergabe für bis zu 10 Personen.
+Videos mit Freunden ansehen: synchronisierte Wiedergabe und Chat für bis zu 10 Personen. Ohne SyncWatch-Konto.
 
 Synchronisiere Wiedergabe, Pause, Sprünge und Geschwindigkeit. Im Solo-Modus kannst du unabhängig weiterschauen und anschließend zur Synchronisierung zurückkehren, ohne Raum oder Chat zu verlassen.
 
-Im normalen Modus teilen sich Steuerung, Teilnehmer und Chat ein Panel. Im Vollbild verteilen sich die Panels am Videorand. Eingehende Nachrichten können zusätzlich als ausblendender Text oberhalb des Untertitelbereichs erscheinen.
+Das Widget erscheint, sobald ein Videoplayer erkannt wird. Verschiebe oder minimiere das Fenster und ändere die Einstellungen direkt darin. Im Vollbild lassen sich die drei halbtransparenten Bereiche frei platzieren. Versteckte Videos und Katalogvorschauen öffnen das Widget nicht.
 
 So startest du
 1. Installiere die Erweiterung in jedem teilnehmenden Browser und öffne dasselbe Video, auf das alle zugreifen können.
 2. Wähle Raum erstellen und danach Einladen. Beim Erstellen wirst du automatisch verbunden.
-3. Öffne die Einladung im zweiten Browser und gib den Relay-Server in den Einstellungen frei. Der Standardserver ist enthalten; ein SyncWatch-Konto oder eigener Server ist nicht erforderlich.
+3. Öffne die Einladung im zweiten Browser, prüfe Raum und Server im Widget, speichere die Einstellungen und tritt dem Raum bei. Der Standardserver ist enthalten; ein SyncWatch-Konto oder eigener Server ist nicht erforderlich.
 
 Funktioniert mit kompatiblen HTML-Videoplayern. Alle benötigen einen eigenen Zugang zum Video, gegebenenfalls mit Abonnement. SyncWatch stellt keine Videos bereit, umgeht keine Zugangsbeschränkungen und garantiert keine Unterstützung jeder Website. Falls Autoplay blockiert wird, klicke auf Wiedergabe.
 

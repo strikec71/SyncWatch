@@ -68,25 +68,96 @@ try{
  });
  await check('Windowed surfaces stay visible after idle',async()=>{await sleep(6300);assert.equal(await evaluate(`['controls','people-window','chat-window'].every(id=>getComputedStyle(${H}.getElementById(id)).opacity==='1')`),true);});
  await check('Synthetic page clicks and submit cannot change relay',async()=>{await evaluate(`${H}.getElementById('server').value='wss://attacker.invalid';${H}.getElementById('create').click();${H}.getElementById('settings-form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));`);await sleep(80);assert.equal(await evaluate(`hudFixture.sent.some(x=>x.kind==='connect'||x.kind==='open-settings')`),false);});
- await check('Real settings action opens extension-owned approval, create joins approved relay',async()=>{await click('settings-toggle');await until(()=>evaluate(`hudFixture.sent.some(x=>x.kind==='open-settings')`));await evaluate(`hudFixture.patchSettings({serverUrl:'wss://relay.example',trustedRelayUrls:['wss://relay.example']});`);await click('create');await until(()=>evaluate('hudFixture.status().connected'));const request=await evaluate(`hudFixture.sent.find(x=>x.kind==='connect')`);assert.equal(request.serverUrl,'wss://relay.example');assert.match(request.room,/^[A-Z2-9]{5}$/);});
+ await check('Settings save inside widget; create joins approved relay',async()=>{await click('settings-toggle');await until(()=>evaluate(`!${H}.getElementById('settings-form').hidden`));await evaluate(`${H}.getElementById('server').value='wss://relay.example'`);const save=await evaluate(`(()=>{const r=${H}.querySelector('#settings-form button').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);await call('Input.dispatchMouseEvent',{type:'mousePressed',...save,button:'left',clickCount:1});await call('Input.dispatchMouseEvent',{type:'mouseReleased',...save,button:'left',clickCount:1});await until(()=>evaluate(`${H}.getElementById('settings-form').hidden`));assert.equal(await evaluate(`hudFixture.sent.some(x=>x.kind==='open-settings')`),false);await click('create');await until(()=>evaluate('hudFixture.status().connected'));const request=await evaluate(`hudFixture.sent.find(x=>x.kind==='connect')`);assert.equal(request.serverUrl,'wss://relay.example');assert.match(request.room,/^[A-Z2-9]{5}$/);});
+ await check('Windowed chat accepts a real mouse click and page controls remain clickable',async()=>{
+  const p=await evaluate(`(()=>{const r=${H}.querySelector('#private-chat iframe').getBoundingClientRect();return{x:r.x,y:r.y}})()`);
+  const input=await evaluate(`(()=>{const r=${C}.getElementById('chatinput').getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2}})()`,chatId);
+  for(const type of ['mouseMoved','mousePressed','mouseReleased'])await call('Input.dispatchMouseEvent',{type,x:p.x+input.x,y:p.y+input.y,...(type==='mouseMoved'?{}:{button:'left',clickCount:1})});
+  await until(()=>evaluate(`${C}.activeElement?.id==='chatinput'`,chatId));
+  await key('Escape');
+  const page=await evaluate(`(()=>{const r=document.getElementById('page-input').getBoundingClientRect();return{x:r.x+10,y:r.y+10}})()`);
+  for(const type of ['mousePressed','mouseReleased'])await call('Input.dispatchMouseEvent',{type,...page,button:'left',clickCount:1});
+  assert.equal(await evaluate(`document.activeElement.id`),'page-input');
+  await key('Enter');assert.equal(await evaluate(`${C}.activeElement?.id==='chatinput'`,chatId),false);
+ });
+ await check('Window dragging works beyond the logo; minimize restores content',async()=>{
+  const before=await evaluate(`${H}.getElementById('shell').getBoundingClientRect().toJSON()`);
+  const point=await evaluate(`(()=>{const r=${H}.getElementById('room-state').getBoundingClientRect();return{x:r.x+40,y:r.y+10}})()`);
+  await call('Input.dispatchMouseEvent',{type:'mousePressed',...point,button:'left',clickCount:1});
+  await call('Input.dispatchMouseEvent',{type:'mouseMoved',x:point.x-160,y:point.y+30,button:'left',buttons:1});
+  await call('Input.dispatchMouseEvent',{type:'mouseReleased',x:point.x-160,y:point.y+30,button:'left',clickCount:1});
+  const after=await evaluate(`${H}.getElementById('shell').getBoundingClientRect().toJSON()`);assert(after.x<before.x-100);
+  await click('minimize');assert.equal(await evaluate(`getComputedStyle(${H}.getElementById('chat-window')).display`),'none');await shot('minimized');
+  await click('minimize');assert.notEqual(await evaluate(`getComputedStyle(${H}.getElementById('chat-window')).display`),'none');
+ });
  await check('Web page cannot inspect chat iframe DOM',async()=>{assert.equal(await evaluate(`(()=>{try{return ${H}.getElementById('private-chat').querySelector('iframe').contentWindow.document.body.textContent}catch(e){return e.name}})()`),'SecurityError');});
  await check('Fullscreen Enter focuses private chat; typing never reaches page keylogger',async()=>{
   await evaluate(`document.body.tabIndex=-1;document.body.focus();window.pageKeys=[];window.addEventListener('keydown',e=>pageKeys.push(e.key),true);document.documentElement.requestFullscreen();`);await until(()=>evaluate(`${H}.getElementById('hud').dataset.fullscreen==='true'`));await sleep(350);await key('Enter');await until(()=>evaluate(`${C}?.activeElement?.id==='chatinput'`,chatId));
   await key('c','KeyC','c');await key('m','KeyM','m');assert.equal(await evaluate(`${C}.getElementById('chatinput').value`,chatId),'cm');assert.equal(await evaluate(`pageKeys.includes('c')||pageKeys.includes('m')`),false);
   await key('Enter');await until(()=>evaluate(`hudFixture.sent.some(x=>x.kind==='send-chat-message'&&x.text==='cm')`));
  });
+ await check('Fullscreen chat accepts the mouse and every panel can move',async()=>{
+  for(const id of ['controls','people-window','chat-window']){
+   const p=await evaluate(`(()=>{const e=${H}.getElementById('${id}');e.dataset.sleeping='false';const r=e.getBoundingClientRect();return{x:r.x+6,y:r.y+6}})()`);
+   await call('Input.dispatchMouseEvent',{type:'mousePressed',...p,button:'left',clickCount:1});
+   await call('Input.dispatchMouseEvent',{type:'mouseMoved',x:p.x+25,y:p.y+20,button:'left',buttons:1});
+   await call('Input.dispatchMouseEvent',{type:'mouseReleased',x:p.x+25,y:p.y+20,button:'left',clickCount:1});
+   assert.notEqual(await evaluate(`${H}.getElementById('${id}').style.translate`),'');
+   assert.notEqual(await evaluate(`getComputedStyle(${H}.getElementById('${id}')).backgroundColor`),'rgba(0, 0, 0, 0)');
+  }
+  const outer=await evaluate(`${H}.querySelector('#private-chat iframe').getBoundingClientRect().toJSON()`);
+  const inner=await evaluate(`${C}.getElementById('chatinput').getBoundingClientRect().toJSON()`,chatId);
+  for(const type of ['mouseMoved','mousePressed','mouseReleased'])await call('Input.dispatchMouseEvent',{type,x:outer.x+inner.x+15,y:outer.y+inner.y+15,...(type==='mouseMoved'?{}:{button:'left',clickCount:1})});
+  await until(()=>evaluate(`${C}.activeElement?.id==='chatinput'`,chatId));await key('Escape');
+ });
  await check('Empty Enter and whitespace leave private composer',async()=>{for(const value of ['', '   ']){await evaluate('document.body.focus()');await key('Enter');await until(()=>evaluate(`${C}.activeElement?.id==='chatinput'`,chatId));await evaluate(`${C}.getElementById('chatinput').value=${JSON.stringify(value)}`,chatId);await key('Enter');await until(()=>evaluate(`${C}.activeElement?.id!=='chatinput'`,chatId));}});
  await check('Incoming captions stay isolated and only chat wakes',async()=>{await evaluate(`['controls','people-window','chat-window'].forEach(id=>${H}.getElementById(id).dataset.sleeping='true');for(let i=0;i<4;i++)hudFixture.push({kind:'chat',entry:{name:'Mina',text:'Private scene '+i,self:false,ts:Date.now()+i}});`);await until(()=>evaluate(`${C}.querySelectorAll('.chat-caption').length===3`,captionId));assert.equal(await evaluate(`${H}.getElementById('controls').dataset.sleeping`),'true');assert.equal(await evaluate(`${H}.getElementById('chat-window').dataset.sleeping`),'false');assert.equal(await evaluate(`${H}.textContent.includes('Private scene')`),false);await until(()=>evaluate(`${C}.getElementById('chatinput').getBoundingClientRect().bottom<=innerHeight+1`,chatId));await evaluate(`['controls','people-window','chat-window'].forEach(id=>${H}.getElementById(id).dataset.sleeping='false')`);});await shot('fullscreen-private-chat');
+ await check('Narrow fullscreen panels do not overlap and the composer stays visible',async()=>{
+  await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});await sleep(400);
+  const rects=await evaluate(`['controls','people-window','chat-window'].map(id=>${H}.getElementById(id).getBoundingClientRect().toJSON())`);
+  assert(rects[0].bottom<=rects[1].top);assert(rects[1].bottom<=rects[2].top);
+  const outer=await evaluate(`${H}.getElementById('chat-window').getBoundingClientRect().toJSON()`);
+  const frame=await evaluate(`${H}.querySelector('#private-chat iframe').getBoundingClientRect().toJSON()`);
+  const input=await evaluate(`${C}.getElementById('chatinput').getBoundingClientRect().toJSON()`,chatId);
+  assert(frame.y+input.bottom<=outer.bottom);await shot('fullscreen-private-390');
+  await call('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});await sleep(350);
+ });
  await check('Cross-origin fullscreen player gets its own private chat and real controls',async()=>{
   await evaluate('document.exitFullscreen()');await until(()=>evaluate('!document.fullscreenElement'));
   await evaluate(`(()=>{const f=document.createElement('iframe');f.id='player-frame';f.src='http://127.0.0.1:${childPort}/';f.allowFullscreen=true;f.style.cssText='position:fixed;inset:0;width:100vw;height:100vh;border:0';document.body.append(f);})()`);
-  const player=await until(async()=>(await frames()).find(f=>f.url.includes(':'+childPort))?.id);await until(()=>evaluate('!!globalThis.hudFixture',player));await evaluate("document.getElementById('player-frame').requestFullscreen()");await until(()=>evaluate(`!!${H}`,player));await sleep(350);chatId=await privateFrame('chat',player);await click('settings-toggle',player);await until(()=>evaluate(`hudFixture.sent.filter(x=>x.kind==='open-settings').length>=2`));assert.equal(await evaluate("document.getElementById('syncwatch-hud').style.visibility"),'hidden');
+  const player=await until(async()=>(await frames()).find(f=>f.url.includes(':'+childPort))?.id);await until(()=>evaluate('!!globalThis.hudFixture',player));await evaluate("document.getElementById('player-frame').requestFullscreen()");await until(()=>evaluate(`!!${H}`,player));await sleep(350);chatId=await privateFrame('chat',player);await click('settings-toggle',player);await until(()=>evaluate(`!${H}.getElementById('settings-form').hidden`,player));assert.equal(await evaluate("document.getElementById('syncwatch-hud').style.visibility"),'hidden');
   await check('Native video first click and Enter preserve private input and playback',async()=>{
    await evaluate(`(async()=>{const v=document.querySelector('video'),c=document.createElement('canvas');c.width=640;c.height=360;c.getContext('2d').fillStyle='#163f58';c.getContext('2d').fillRect(0,0,640,360);v.srcObject=c.captureStream(1);v.muted=true;await v.play();await v.requestFullscreen();})()`,player);await sleep(350);await evaluate(`${H}.getElementById('controls').dataset.sleeping='false'`,player);await click('settings-toggle',player);await until(()=>evaluate("document.fullscreenElement?.tagName!=='VIDEO'",player));assert.equal(await evaluate("document.querySelector('video').paused",player),false);
    await evaluate("document.querySelector('video').tabIndex=-1;document.querySelector('video').focus()",player);await key('Enter');await until(()=>evaluate(`${C}?.activeElement?.id==='chatinput'`,chatId));await key('Escape');
   });await shot('iframe-private-chat');
  });
  await check('Exit fullscreen restores normal composition and narrow bounds',async()=>{await evaluate('document.exitFullscreen()');await until(()=>evaluate(`${H}.getElementById('hud').dataset.fullscreen==='false'&&document.getElementById('syncwatch-hud').style.visibility!=='hidden'`));await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});await sleep(350);const r=await evaluate(`${H}.getElementById('shell').getBoundingClientRect().toJSON()`);assert(r.x>=0&&r.right<=390&&r.bottom<=844);await shot('normal-private-390');});
+ await check('Video availability gates the entire HUD and supports a later player',async()=>{
+  await evaluate(`hudFixture.push({kind:'video-availability',available:false})`);
+  await until(()=>evaluate(`!document.getElementById('syncwatch-hud')`));
+  await evaluate(`hudFixture.push({kind:'video-availability',available:true})`);
+  await until(()=>evaluate(`!!document.getElementById('syncwatch-hud')`));
+ });
+ await check('A page without a player loads only an explanatory toast, then mounts when video appears',async()=>{
+  await call('Page.navigate',{url:`http://127.0.0.1:${port}/?no-video=1`});
+  await until(()=>evaluate(`!!globalThis.hudFixture`));
+  await until(()=>evaluate(`!!document.getElementById('syncwatch-player-notice')`));
+  assert.equal(await evaluate(`!!document.getElementById('syncwatch-hud')`),false);
+  assert.equal(await evaluate(`document.querySelectorAll('iframe').length`),0);
+  await evaluate(`hudFixture.push({kind:'video-availability',available:true})`);
+  await until(()=>evaluate(`!!document.getElementById('syncwatch-hud')`));
+  assert.equal(await evaluate(`!!document.getElementById('syncwatch-player-notice')`),false);
+ });
  await check('HUD teardown revokes private frames and keyboard interception',async()=>{await evaluate('hudFixture.patchSettings({overlayEnabled:false})');await until(()=>evaluate("!document.getElementById('syncwatch-hud')"));});
+ await check('Actual detector ignores hidden videos and catalog previews; visible player mounts and unmounts',async()=>{
+  await call('Page.navigate',{url:`http://127.0.0.1:${port}/?detector=1`});
+  await until(()=>evaluate(`!!globalThis.hudFixture`));
+  await evaluate(`(()=>{const hidden=document.createElement('div');hidden.id='hidden-player';hidden.style.display='none';hidden.innerHTML='<video controls style="width:640px;height:360px"></video>';document.body.append(hidden);const preview=document.createElement('ytd-video-preview');preview.innerHTML='<video style="width:640px;height:360px"></video>';document.body.append(preview);})()`);
+  await sleep(2200);assert.equal(await evaluate(`!!document.getElementById('syncwatch-hud')`),false);
+  await evaluate(`document.getElementById('hidden-player').style.display='block'`);
+  await until(()=>evaluate(`!!document.getElementById('syncwatch-hud')`));
+  await evaluate(`document.getElementById('hidden-player').style.opacity='0'`);
+  await until(()=>evaluate(`!document.getElementById('syncwatch-hud')`));
+ });
  assert.deepEqual(await evaluate('hudErrors'),[]);console.log('Private HUD browser and security checks passed.');
 }finally{ws?.close();chrome.kill('SIGTERM');server.close();childServer.close();privateServer.close();await new Promise(r=>{if(chrome.exitCode!==null)return r();chrome.once('exit',r);setTimeout(r,2000);});await rm(profile,{recursive:true,force:true,maxRetries:3,retryDelay:100});}

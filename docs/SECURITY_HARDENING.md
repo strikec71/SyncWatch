@@ -10,7 +10,7 @@
 | Сайт встраивает свою копию chat.html | Каждый фрейм регистрируется по случайному 256-битному допуску, связанному с tab/frame/ролью. История и отправка доступны только зарегистрированной роли chat | Неподтверждённая копия получает UNAUTHORIZED; тестируются expiry/replay/revocation/capacity |
 | Утечка через UI-мост | Отдельный MessageChannel, выданный из изолированного content script. В нём только режим, геометрия и фокус; сообщения идут через native extension runtime | Исходники и браузерная проверка; токен не находится в URL/DOM и не возвращается через window.postMessage |
 | Синтетические клики/submit из страницы | Закрытый родительский ShadowRoot + проверка доверенных событий. Native-fullscreen может повторить только конкретный внутренний click | Даже тестовый доступ к закрытому DOM не позволяет `.click()`/submit сменить relay |
-| Подставленный relay в приглашении | Приглашение только предлагает настройки. Сохранение/подключение — после подтверждения на settings.html собственного origin. Этот ресурс не web-accessible | Runtime проверяет точный extension id/resource; обычный content sender не может approve-connection |
+| Invitation relay substitution | Invitations only propose values; custom relay approval requires saving the settings form inside the closed-shadow widget. No standalone settings page is packaged | Synthetic HUD actions are rejected; a relay is trusted only after an explicit save |
 | Незашифрованный удалённый relay | Только WSS и корневой endpoint. WS разрешён исключительно точным localhost/127.0.0.1/[::1] для разработки | Матрица URL, запрет credentials/обходов loopback/приватных IP |
 | Произвольная навигация | Одобренный origin фиксируется при явном подключении. Чужой origin, HTTP, IP, локальные DNS-имена и чувствительные пути отклоняются. Перед применением проверяется настоящий URL вкладки | Регрессии foreign/local NAV, origin race, player/page scope |
 | Утечка query | Передаётся только ограниченный набор видео-параметров v/id/video/episode/season/ep/s/e; credentials/hash удаляются. Приглашение использует тот же фильтр | Тесты token/session/credential query и нормального видео-ID |
@@ -57,3 +57,9 @@
 ## Визуальная проверка
 
 [Fullscreen с приватным чатом](security/screenshots/fullscreen-private-chat.png) · [Оконный режим](security/screenshots/normal-private-chat.png) · [Fullscreen iframe](security/screenshots/iframe-private-chat.png)
+
+## Уточнение начального входа — 28 ноября 2026
+
+По явному запросу владельца продукта вход в комнату включает однократное следование за страницей хоста, в том числе с другого сайта. Разрешение действует до 60 секунд после явного подключения, только для направленного page-NAV от текущего хоста к нашему connId и только в режиме синхрона. Адрес по-прежнему проходит фильтр публичного HTTPS без credentials, fragment, произвольного query и чувствительных путей. После первого перехода origin фиксируется; обычные межсайтовые NAV остаются запрещены. Это узкое исключение к описанной выше политике origin, а не разрешение произвольных ссылок участников.
+
+Принятие приглашения в настройках виджета теперь сохраняет relay и сразу подключает к комнате. Открытие ссылки само по себе не одобряет новый сервер. Для этих правок выполнены TypeScript и сборка; автоматические тесты и повторное воспроизведение на указанном живом сайте не выполнялись.

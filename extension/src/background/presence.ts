@@ -67,16 +67,25 @@ function pushAvailability(tabId: number, available: boolean): void {
   if (lastPushed.get(tabId) === available) return;
   lastPushed.set(tabId, available);
   const msg: VideoAvailabilityMsg = { kind: 'video-availability', available };
-  browser.tabs.sendMessage(tabId, msg, { frameId: 0 }).catch(() => { /* фрейм ещё не готов/закрыт */ });
+  browser.tabs.sendMessage(tabId, msg, { frameId: 0 }).catch(() => {
+    // Do not cache a failed delivery: the next presence heartbeat must retry it.
+    if (lastPushed.get(tabId) === available) lastPushed.delete(tabId);
+  });
+}
+
+/** A newly loaded top document has not received the previous document's availability. */
+export function beginAvailabilityDelivery(tabId: number): void {
+  lastPushed.delete(tabId);
 }
 
 /** Вкладка НАВИГИРУЕТСЯ на новый документ (Фаза 2): старые фреймы (кросс-доменные iframe
  *  прежней серии/страницы) вот-вот умрут, но webNavigation мы не слушаем — карта копила бы
  *  мёртвые frameId (островок висел бы на странице без видео; снапшот целился бы в дохлый
  *  фрейм). Чистим карту фреймов и absence-таймер; новый документ отрепортит присутствие
- *  заново. `lastPushed` НЕ трогаем — пуш доступности пойдёт на реальную смену. */
+ *  заново. Сбрасываем и кеш доставки: новый документ ещё не получал доступность. */
 export function resetTabFrames(tabId: number): void {
   tabs.delete(tabId);
+  lastPushed.delete(tabId);
   const t = absenceTimers.get(tabId);
   if (t != null) { clearTimeout(t); absenceTimers.delete(tabId); }
 }

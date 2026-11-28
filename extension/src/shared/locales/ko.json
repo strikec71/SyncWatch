@@ -87,7 +87,7 @@
   "notifications": "알림",
   "privateChat": "SyncWatch 비공개 채팅",
   "privateMessages": "SyncWatch 메시지",
-  "extensionDescription": "함께 동영상 시청: 최대 10명까지 재생을 동기화합니다.",
+  "extensionDescription": "친구와 동영상을 함께 보세요. 최대 10명까지 재생 동기화와 채팅을 지원합니다. SyncWatch 계정은 필요 없습니다.",
   "actionTitle": "SyncWatch — 패널 표시/숨기기",
   "interrupted": "연결이 중단되었습니다. 다시 연결 중…",
   "ownAd": "내 광고가 재생 중입니다. 방의 참가자들이 기다리고 있습니다.",
@@ -135,5 +135,7 @@
   "privacyAnalytics": "SyncWatch에는 계정 시스템, 광고, 분석 또는 추적 스크립트가 없습니다. 데이터를 판매하지 않습니다. 방의 모든 참가자에게 공유해도 괜찮은 표시 이름과 채팅 내용을 선택하세요.",
   "privacyContactHeading": "변경 및 문의",
   "privacyContact": "데이터 처리 방식이 바뀌면 이 페이지와 시행일을 업데이트합니다. 개인정보 관련 문의:",
-  "participant": "참가자"
+  "participant": "참가자",
+  "videoNotFound": "동영상 플레이어를 찾을 수 없습니다. 동영상이 있는 페이지를 열면 SyncWatch 위젯이 표시됩니다.",
+  "extensionName": "SyncWatch — 함께 동영상 보기"
 }

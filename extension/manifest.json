@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extensionName__",
-  "version": "0.12.0",
+  "version": "0.12.2",
   "description": "__MSG_extensionDescription__",
   "permissions": [
     "storage",
@@ -37,7 +37,9 @@
       "run_at": "document_idle",
       "js": [
         "content.js"
-      ]
+      ],
+      "match_about_blank": true,
+      "match_origin_as_fallback": true
     }
   ],
   "web_accessible_resources": [
@@ -52,9 +54,5 @@
       ]
     }
   ],
-  "options_ui": {
-    "page": "settings.html",
-    "open_in_tab": true
-  },
   "default_locale": "en"
 }

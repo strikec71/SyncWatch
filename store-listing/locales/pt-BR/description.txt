@@ -1,13 +1,13 @@
-Assistam a vídeos juntos: reprodução sincronizada para até 10 pessoas.
+Assista a vídeos com amigos: reprodução sincronizada e chat para até 10 pessoas. Sem conta SyncWatch.
 
 Sincronize reprodução, pausa, avanço e velocidade. Assista de forma independente no modo individual e volte à sincronização sem sair da sala ou do chat.
 
-No modo normal, controles, participantes e chat ficam em um painel. Em tela cheia, os painéis se distribuem pelas bordas do vídeo. As mensagens recebidas também podem aparecer como texto que desaparece acima da área de legendas.
+O painel aparece quando um player de vídeo é detectado. Mova ou minimize a janela e altere as configurações dentro dela. Em tela cheia, posicione os três painéis semitransparentes como preferir. Vídeos ocultos e prévias do catálogo não abrem o painel.
 
 Como começar
 1. Instale a extensão no navegador de cada participante e abra o mesmo vídeo ao qual todos tenham acesso.
 2. Clique em Criar sala e depois em Convidar. Ao criar a sala, a conexão é automática.
-3. Abra o convite no segundo navegador e autorize o servidor em Configurações. O servidor padrão já está incluído; não é preciso criar uma conta SyncWatch nem configurar um servidor próprio.
+3. Abra o convite no segundo navegador, confira a sala e o servidor no painel, salve as configurações e entre na sala. O servidor padrão já está incluído; não é preciso criar uma conta SyncWatch nem configurar um servidor próprio.
 
 Funciona com players de vídeo HTML compatíveis. Cada participante precisa do próprio acesso ao vídeo, incluindo assinatura quando exigida. O SyncWatch não fornece vídeos, não contorna restrições de acesso nem garante suporte a todos os sites. Se a reprodução automática for bloqueada, clique em Reproduzir.
 

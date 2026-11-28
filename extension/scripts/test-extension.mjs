@@ -32,29 +32,28 @@ async function nodeFocus(s,id){const n=await node(s,id);assert(n,`Missing ${id}`
 try{
  const address=await until(()=>stderr.match(/DevTools listening on (ws:\/\/[^\s]+)/)?.[1]);ws=new WebSocket(address);await new Promise(r=>ws.addEventListener('open',r,{once:true}));ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.id){const p=pending.get(m.id);pending.delete(m.id);m.error?p?.reject(new Error(m.error.message)):p?.resolve(m.result);}});
  let worker,workerSession;
- await until(async()=>{for(const t of (await call('Target.getTargets')).targetInfos.filter(t=>t.type==='service_worker'&&t.url.startsWith('chrome-extension://'))){const candidate=await attach(t.targetId);if(await evaluate(candidate,"globalThis.chrome?.runtime?.getManifest()?.name")==='SyncWatch'){worker=t;workerSession=candidate;return true;}}return false;});
+ await until(async()=>{for(const t of (await call('Target.getTargets')).targetInfos.filter(t=>t.type==='service_worker'&&t.url.startsWith('chrome-extension://'))){const candidate=await attach(t.targetId);if((await evaluate(candidate,"globalThis.chrome?.runtime?.getManifest()?.name"))?.startsWith('SyncWatch')){worker=t;workerSession=candidate;return true;}}return false;});
  const workerUrl=new URL(worker.url),origin=workerUrl.protocol+'//'+workerUrl.host;
- const defaults=await until(()=>evaluate(workerSession,"chrome.storage.local.get('settings').then(v=>v.settings)"));assert.equal(defaults.serverUrl,'wss://syncwatch-signal.strikec71.workers.dev');assert.equal(defaults.language,'en');assert.equal(await evaluate(workerSession,"chrome.runtime.getManifest().version"),'0.12.0');console.log('PASS Fresh install ships official relay and English in version 0.12.0');
+ const defaults=await until(()=>evaluate(workerSession,"chrome.storage.local.get('settings').then(v=>v.settings)"));assert.equal(defaults.serverUrl,'wss://syncwatch-signal.strikec71.workers.dev');assert.equal(defaults.language,'en');assert.equal(await evaluate(workerSession,"chrome.runtime.getManifest().version"),'0.12.2');console.log('PASS Fresh install ships official relay and English in version 0.12.2');
  console.log('PASS Unmodified packaged extension is installed in temporary Chrome profile');
  const target=await call('Target.createTarget',{url:`http://127.0.0.1:${port}/watch`}),page=await attach(target.targetId);await call('Page.enable',{},page);
  await until(()=>evaluate(page,"!!document.getElementById('syncwatch-hud')"));assert.equal(await evaluate(page,"document.getElementById('syncwatch-hud').shadowRoot"),null);
  const tabId=await until(()=>evaluate(workerSession,`(async()=>{const tabs=await chrome.tabs.query({});return tabs.find(t=>t.url==='http://127.0.0.1:${port}/watch')?.id;})()`));
- const settingsTarget=await call('Target.createTarget',{url:`${origin}/settings.html#${new URLSearchParams({tab:String(tabId),relay:`ws://127.0.0.1:${port}`,room:'AUDIT'})}`}),settings=await attach(settingsTarget.targetId);
- await until(()=>evaluate(settings,"!!document.getElementById('save') && !!document.getElementById('relay').value"));await call('Page.bringToFront',{},settings);
- const locales=['en','ru','es','pt-BR','de','fr','ja','ko','tr','pl','uk','it','id','vi','th','hi','ar','zh-CN','zh-TW'];
- assert.equal(await evaluate(settings,"document.getElementById('language').options.length"),19);
- await evaluate(settings,"document.getElementById('language').size=19;document.getElementById('language').focus()");await key(settings,'Home');
- for(let i=1;i<locales.length;i++){
-  await key(settings,'ArrowDown');
-  await until(()=>evaluate(settings,`document.documentElement.lang===${JSON.stringify(locales[i])}`));
-  await until(()=>evaluate(workerSession,`chrome.storage.local.get('settings').then(v=>v.settings.language===${JSON.stringify(locales[i])})`));
-  assert.equal(await evaluate(settings,'document.documentElement.dir'),locales[i]==='ar'?'rtl':'ltr');
- }
- await key(settings,'Home');await until(()=>evaluate(settings,"document.documentElement.lang==='en'"));await until(()=>evaluate(workerSession,"chrome.storage.local.get('settings').then(v=>v.settings.language==='en')"));
- await evaluate(settings,"document.getElementById('language').size=1");
- console.log('PASS Native language selector switches and persists all 19 locales in the installed extension');
- await evaluate(settings,"document.getElementById('name').value='Audit viewer';document.getElementById('save').focus()");await key(settings,'Enter');
- await until(()=>evaluate(settings,"document.getElementById('result').textContent.includes('Saved')"));assert(socket);console.log('PASS Real extension settings approve loopback relay and connect selected tab');
+ assert.equal(await evaluate(workerSession,"!!chrome.runtime.getManifest().options_ui"),false);
+ const pagesBefore=(await call('Target.getTargets')).targetInfos.filter(t=>t.type==='page').length;
+ await nodeFocus(page,'settings-toggle');await key(page,'Enter');
+ await until(async()=>!(await node(page,'settings-form')).attributes.includes('hidden'));
+ assert.equal((await call('Target.getTargets')).targetInfos.filter(t=>t.type==='page').length,pagesBefore);
+ const setValue=async(id,value)=>{
+  const n=await node(page,id),r=await call('DOM.resolveNode',{nodeId:n.nodeId},page);
+  await call('Runtime.callFunctionOn',{objectId:r.object.objectId,functionDeclaration:'function(value){this.value=value;}',arguments:[{value}]},page);
+ };
+ await setValue('server',`ws://127.0.0.1:${port}`);await setValue('device-name','Audit viewer');
+ await nodeFocus(page,'settings-save');await key(page,'Enter');
+ await until(()=>evaluate(workerSession,`chrome.storage.local.get('settings').then(v=>v.settings.serverUrl==='ws://127.0.0.1:${port}' && v.settings.deviceName==='Audit viewer')`));
+ await setValue('room','AUDIT');await nodeFocus(page,'room');await key(page,'Enter');
+ await until(()=>socket);
+ console.log('PASS Packaged extension saves settings and connects inside the widget without opening tabs');
  let chatSession;
  await until(async()=>{const targets=(await call('Target.getTargets')).targetInfos.filter(t=>t.type==='iframe'&&t.url===origin+'/chat.html');for(const t of targets){const s=await attach(t.targetId);if(await node(s,'chatinput')){chatSession=s;return true;}}return false;});
  await until(()=>evaluate(chatSession,"(async()=>{const s=await chrome.runtime.sendMessage({kind:'get-status'});return s.connected;})()"));console.log('PASS Extension-origin chat capability registration works through native runtime');

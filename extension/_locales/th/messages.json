@@ -1,9 +1,9 @@
 {
   "extensionName": {
-    "message": "SyncWatch"
+    "message": "SyncWatch — ดูวิดีโอด้วยกัน"
   },
   "extensionDescription": {
-    "message": "ดูวิดีโอด้วยกัน: ซิงค์การเล่นได้สูงสุด 10 คน"
+    "message": "ดูวิดีโอกับเพื่อน: ซิงค์การเล่นและแชตได้สูงสุด 10 คน ไม่ต้องมีบัญชี SyncWatch"
   },
   "actionTitle": {
     "message": "SyncWatch — แสดง/ซ่อนแผง"

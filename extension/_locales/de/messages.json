@@ -1,9 +1,9 @@
 {
   "extensionName": {
-    "message": "SyncWatch"
+    "message": "SyncWatch — Gemeinsam Videos ansehen"
   },
   "extensionDescription": {
-    "message": "Gemeinsam Videos ansehen: synchronisierte Wiedergabe für bis zu 10 Personen."
+    "message": "Videos mit Freunden ansehen: synchronisierte Wiedergabe und Chat für bis zu 10 Personen. Ohne SyncWatch-Konto."
   },
   "actionTitle": {
     "message": "SyncWatch — Panel ein-/ausblenden"

@@ -87,7 +87,7 @@
   "notifications": "Thông báo",
   "privateChat": "Trò chuyện riêng SyncWatch",
   "privateMessages": "Tin nhắn SyncWatch",
-  "extensionDescription": "Cùng xem video: đồng bộ phát cho tối đa 10 người.",
+  "extensionDescription": "Xem video cùng bạn bè: đồng bộ phát và trò chuyện cho tối đa 10 người. Không cần tài khoản SyncWatch.",
   "actionTitle": "SyncWatch — hiện/ẩn bảng điều khiển",
   "interrupted": "Kết nối bị gián đoạn. Đang kết nối lại…",
   "ownAd": "Quảng cáo của bạn đang phát. Những người trong phòng đang chờ.",
@@ -135,5 +135,7 @@
   "privacyAnalytics": "SyncWatch không có hệ thống tài khoản, quảng cáo, phân tích hay mã theo dõi. SyncWatch không bán dữ liệu của bạn. Hãy chọn tên hiển thị và nội dung trò chuyện mà bạn sẵn sàng chia sẻ với mọi người trong phòng.",
   "privacyContactHeading": "Thay đổi và liên hệ",
   "privacyContact": "Chúng tôi cập nhật trang này và ngày có hiệu lực khi cách xử lý dữ liệu thay đổi. Câu hỏi về quyền riêng tư:",
-  "participant": "Người tham gia"
+  "participant": "Người tham gia",
+  "videoNotFound": "Không tìm thấy trình phát video. Mở trang có video để sử dụng tiện ích SyncWatch.",
+  "extensionName": "SyncWatch — Cùng xem video"
 }

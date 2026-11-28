@@ -1,5 +1,8 @@
 # SyncWatch 0.12.0 — Chrome Web Store kit
 
+Current source/package preparation: **0.12.2**, dated 28 November 2026. See [patch notes](../docs/releases/0.12.2.md) and [package metadata](metadata-0.12.2.json). Store upload/submission for this patch has not been completed because local-browser control was unavailable. Existing screenshots below capture 0.12.0; they are historical assets, not newly captured 0.12.2 UI.
+
+
 ## Current dashboard status — 14 November 2026
 
 The 0.12.0 package is uploaded as a draft. The new [store icon](assets/icon128.png), two localized screenshots for each of 19 languages, and two English global fallback screenshots are uploaded. All 19 image sets were checked again after reloading the dashboard.

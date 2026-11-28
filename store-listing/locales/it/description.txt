@@ -1,13 +1,13 @@
-Guardate video insieme: riproduzione sincronizzata per un massimo di 10 persone.
+Guarda video con gli amici: riproduzione sincronizzata e chat per un massimo di 10 persone. Senza account SyncWatch.
 
 Sincronizza riproduzione, pausa, spostamenti nel video e velocità. La modalità singola consente di guardare in autonomia e poi tornare alla sincronizzazione senza lasciare la stanza o la chat.
 
-In modalità normale, controlli, partecipanti e chat sono raccolti in un pannello. A schermo intero, i pannelli si distribuiscono lungo i bordi del video. I messaggi ricevuti possono anche apparire come testo che svanisce sopra l’area dei sottotitoli.
+Il pannello appare quando viene rilevato un lettore video. Sposta o riduci a icona la finestra e modifica le impostazioni al suo interno. A schermo intero puoi posizionare liberamente i tre pannelli semitrasparenti. I video nascosti e le anteprime del catalogo non aprono il pannello.
 
 Come iniziare
 1. Installa l’estensione nel browser di ogni partecipante e apri lo stesso video accessibile a tutti.
 2. Crea una stanza, poi invia un invito. La creazione della stanza ti connette automaticamente.
-3. Apri l’invito nel secondo browser e autorizza il server nelle impostazioni. Il server predefinito è incluso; non servono un account SyncWatch né un server da configurare.
+3. Apri l’invito nel secondo browser, controlla stanza e server nel pannello, salva le impostazioni e accedi alla stanza. Il server predefinito è incluso; non servono un account SyncWatch né un server da configurare.
 
 Funziona con lettori video HTML compatibili. Ogni partecipante deve avere il proprio accesso al video, compreso l’eventuale abbonamento richiesto. SyncWatch non fornisce video, non aggira restrizioni di accesso e non garantisce il supporto di tutti i siti. Se la riproduzione automatica è bloccata, premi Riproduci.
 

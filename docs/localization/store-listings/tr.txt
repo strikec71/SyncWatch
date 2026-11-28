@@ -1,6 +1,6 @@
-SyncWatch
+SyncWatch — Birlikte video izleyin
 
-Videoları birlikte izleyin: 10 kişiye kadar senkronize oynatma.
+Arkadaşlarınızla video izleyin: 10 kişiye kadar senkronize oynatma ve sohbet. SyncWatch hesabı gerekmez.
 
 SyncWatch video oynatmayı senkronize eder ve oda sohbeti sunar. İzlediğiniz video veya sesi aktarmaz.
 

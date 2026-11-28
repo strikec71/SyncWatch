@@ -6,14 +6,16 @@ Watch online videos together with synchronized playback and room chat for up to 
 
 ![SyncWatch 0.12.0 with room controls, participants and chat](store-listing/locales/en/screenshots/01-room.png)
 
-*Actual interface with illustrative room data. The source and development packages are version 0.12.0; the Chrome Web Store update is prepared as a draft and has not been submitted in this release-preparation pass. Firefox requires signing for permanent distribution.*
+*Earlier 0.12.0 interface with illustrative room data. The source and development packages are version 0.12.2; the local release archives are prepared for upload. Store submission/publication is a separate step. Firefox requires signing for permanent distribution.*
 
 ## Start watching
 
 1. Install the extension in each participant's browser and reload the video page.
 2. Open SyncWatch from the toolbar and choose **Create room**. Creation generates a five-character code and connects automatically.
-3. Choose **Invite** and share the link. The recipient reviews and approves the proposed connection in the extension's Settings page.
+3. Choose **Invite** and share the link. The recipient reviews the proposed connection in the widget's settings form and chooses **Join room**. Approval immediately connects them; no second Join is needed.
 4. Open the same video, then play, pause or seek. If a site blocks autoplay, click its Play button.
+
+When joining an existing room, SyncWatch follows the host's initial public HTTPS video page, even if you opened another viewing link. This initial alignment is allowed once, within sixty seconds of explicit connection; subsequent shared navigation stays on that site. Solo mode does not follow it.
 
 The official relay is included: `wss://syncwatch-signal.strikec71.workers.dev`. No SyncWatch account or server setup is required. Existing custom relay settings are preserved. [Use your own relay](docs/SELF_HOST.md) when you want to operate the server yourself.
 
@@ -70,4 +72,4 @@ The UI harness runs actual UI code with simulated WebExtension transport. The se
 
 Create distributable ZIPs with `npm --prefix extension run package`; output is in `extension/dist/packages/`. Build output and local credentials are excluded from Git.
 
-[Contributing](CONTRIBUTING.md) · [Architecture](docs/ARCHITECTURE.md) · [Changelog](CHANGELOG.md) · [Release preparation](docs/releases/0.12.0.md) · [Publishing](docs/PUBLISHING.md)
+[Contributing](CONTRIBUTING.md) · [Architecture](docs/ARCHITECTURE.md) · [Changelog](CHANGELOG.md) · [Release preparation](docs/releases/0.12.2.md) · [Publishing](docs/PUBLISHING.md)

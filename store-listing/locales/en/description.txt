@@ -1,13 +1,13 @@
-Watch videos together: synchronized playback for up to 10 people.
+Watch videos together with friends. Sync playback and chat in rooms for up to 10 people. No SyncWatch account required.
 
 Keep play, pause, seeking and playback speed synchronized. Watch solo when you need independent playback, then return to sync without leaving the room or chat.
 
-Keep room controls, participants and chat in one panel. In fullscreen, the panels move to the edges of the video. Incoming messages can also appear as fading text above the subtitle area.
+The widget appears when a video player is detected. Move or minimize the window and change settings inside it. In fullscreen, move the three translucent panels to suit your player. Hidden videos and catalog previews do not open the widget.
 
 Get started
 1. Open the same accessible video with the extension installed in each participant’s browser.
 2. Choose Create room, then Invite. Creating a room connects you automatically.
-3. Open the invitation in the second browser and approve its relay in Settings. The default relay is included; no SyncWatch account or server setup is required.
+3. Open the invitation in the second browser, check the room and server in the widget, save the settings and join the room. The default server is included; no SyncWatch account or server setup is required.
 
 Works with compatible HTML video players. Each participant needs their own access to the video, including any required subscription. SyncWatch does not provide video, bypass access restrictions or guarantee support for every site. Click Play if the site blocks autoplay.
 

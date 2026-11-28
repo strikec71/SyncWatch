@@ -87,7 +87,7 @@
   "notifications": "Powiadomienia",
   "privateChat": "Prywatny czat SyncWatch",
   "privateMessages": "Wiadomości SyncWatch",
-  "extensionDescription": "Oglądajcie filmy razem: zsynchronizowane odtwarzanie dla maksymalnie 10 osób.",
+  "extensionDescription": "Oglądaj filmy ze znajomymi: synchronizacja i czat dla maksymalnie 10 osób. Bez konta SyncWatch.",
   "actionTitle": "SyncWatch — pokaż/ukryj panel",
   "interrupted": "Połączenie przerwane. Ponowne łączenie…",
   "ownAd": "U Ciebie trwa reklama. Pokój czeka.",
@@ -135,5 +135,7 @@
   "privacyAnalytics": "SyncWatch nie ma systemu kont, reklam, analityki ani skryptów śledzących. Nie sprzedaje Twoich danych. Wybierz wyświetlaną nazwę i treść wiadomości, którymi chcesz dzielić się ze wszystkimi osobami w pokoju.",
   "privacyContactHeading": "Zmiany i kontakt",
   "privacyContact": "Aktualizujemy tę stronę i datę jej obowiązywania, gdy zmienia się sposób przetwarzania danych. Pytania dotyczące prywatności:",
-  "participant": "Uczestnik"
+  "participant": "Uczestnik",
+  "videoNotFound": "Nie znaleziono odtwarzacza wideo. Otwórz stronę z filmem, aby użyć widżetu SyncWatch.",
+  "extensionName": "SyncWatch — Oglądajcie filmy razem"
 }

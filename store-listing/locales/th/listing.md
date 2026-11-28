@@ -1,9 +1,9 @@
-# th — SyncWatch 0.12.0
+# th — SyncWatch 0.12.1
 
-Destination: Chrome developer dashboard → Store listing → language th.
+Destination: Chrome Web Store, locale th.
 
-Name: SyncWatch (9 Unicode code points; manifest localized message).
-Short description: ดูวิดีโอด้วยกัน: ซิงค์การเล่นได้สูงสุด 10 คน (44 Unicode code points; packaged metadata).
-Long description: description.txt (1795 Unicode code points; dashboard limit observed 16000).
+Name: SyncWatch — ดูวิดีโอด้วยกัน (27 Unicode code points; packaged metadata).
+Short description: ดูวิดีโอกับเพื่อน: ซิงค์การเล่นและแชตได้สูงสุด 10 คน ไม่ต้องมีบัญชี SyncWatch (77 Unicode code points; packaged metadata).
+Long description: description.txt (1897 Unicode code points).
 
-Translation is machine-assisted and semantically checked against the English claim set; no independent native-editor sign-off is claimed. All locales use the same capabilities, setup sequence and access/privacy limits. Global English screenshots can serve as fallback; localized images, when present, are listed in verification.md. This file is a preparation record, not evidence of dashboard saving.
+Machine-assisted localization checked against the actual 0.12.1 flow; no independent native-language review claimed. Publication status is recorded separately.

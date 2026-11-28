@@ -4,7 +4,7 @@ Source changes, a prepared package, server deployment, store submission and publ
 
 ## Versions and destinations
 
-- Extension manifests and `extension/package.json`: 0.12.0, matching across Chrome and Firefox.
+- Extension manifests and `extension/package.json`: 0.12.2, matching across Chrome and Firefox.
 - Existing Chrome item: [`mincjbhfhimdgnjjonocoogphjgkfffm`](https://chromewebstore.google.com/detail/mincjbhfhimdgnjjonocoogphjgkfffm). Upload updates to this item; do not create another listing.
 - Firefox add-on ID: `syncwatch@local`. Its update URL points to the official Worker's `/updates.json`.
 - Official relay: `wss://syncwatch-signal.strikec71.workers.dev`. It is included in all current builds through `DEFAULT_RELAY_URL`; saved custom addresses are preserved.
@@ -32,11 +32,11 @@ The installed harness needs Chrome for Testing/Chromium with `--load-extension` 
 Package output:
 
 ```text
-extension/dist/packages/syncwatch-chrome-0.12.0.zip
-extension/dist/packages/syncwatch-firefox-0.12.0.zip
+extension/dist/packages/syncwatch-chrome-0.12.2.zip
+extension/dist/packages/syncwatch-firefox-0.12.2.zip
 ```
 
-Confirm root-level `manifest.json`, matching versions, 19 `_locales` folders, private chat resources, and the extension-owned settings page. Hash the exact files you upload. Do not commit `dist`, browser profiles, tokens or Cloudflare state.
+Confirm root-level `manifest.json`, matching versions, 19 `_locales` folders, private chat resources, and the absence of the retired standalone settings page. Settings now live inside the widget. Hash the exact files you upload. Do not commit `dist`, browser profiles, tokens or Cloudflare state.
 
 ## Chrome Web Store
 
@@ -79,4 +79,4 @@ Before announcing a release, verify two installed clients, rapid pause/resume, s
 
 ## GitHub automation
 
-Existing active workflows still belong to the preceding release tooling. Updated verification and draft-release templates are saved in [ci/](ci/README.md), but applying them requires workflow-edit authorization. Do not rely on the legacy release workflow for 0.12.0 until reviewed and updated. The prepared release template creates a draft with ZIPs and checksums; it does not deploy production or submit/publish store releases. The unsigned Firefox ZIP is an AMO input, not a signed XPI.
+Existing active workflows still belong to the preceding release tooling. Updated verification and draft-release templates are saved in [ci/](ci/README.md), but applying them requires workflow-edit authorization. Do not rely on the legacy release workflow for 0.12.2 until reviewed and updated. The prepared release template creates a draft with ZIPs and checksums; it does not deploy production or submit/publish store releases. The unsigned Firefox ZIP is an AMO input, not a signed XPI.

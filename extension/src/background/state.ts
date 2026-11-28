@@ -59,8 +59,10 @@ export interface Session {
   error?: string;
   serverUrl: string;
   connectEpoch: number;
-  /** Explicitly approved page origin; never learned from peer NAV messages. */
+  /** Pinned viewing origin; may change once to the host's initial page after explicit room entry. */
   approvedOrigin: string;
+  /** Explicit room entry permits one host-directed public page alignment, then pins its origin. */
+  initialRoomNavUntil: number;
   navSuspended: boolean;
   room: string;
   /** Наш connId (из ROSTER.self). -1 = ещё не в комнате. */
@@ -153,6 +155,7 @@ export function createSession(tabId: number): Session {
     serverUrl: '',
     connectEpoch: 0,
     approvedOrigin: '',
+    initialRoomNavUntil: 0,
     navSuspended: true,
     room: '',
     myConnId: -1,

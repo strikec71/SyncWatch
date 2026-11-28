@@ -1,6 +1,6 @@
-SyncWatch
+SyncWatch — Regardez des vidéos ensemble
 
-Regardez des vidéos ensemble : lecture synchronisée pour 10 personnes maximum.
+Regardez des vidéos entre amis : lecture synchronisée et chat pour 10 personnes maximum. Sans compte SyncWatch.
 
 SyncWatch synchronise la lecture vidéo et propose une discussion de salon. Il ne retransmet ni la vidéo ni l’audio que vous regardez.
 

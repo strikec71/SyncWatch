@@ -16,6 +16,7 @@ import type {
   NoticeMsg,
 } from '../shared/messages';
 import { findAdapter, queryVideosDeep } from './adapters';
+import { isVideoCandidate } from './video-candidate';
 import { driftDecision, DriftNudger } from './drift';
 
 /** Cold-start: отложенная команда, пока <video> ещё не готов (балансеры создают его
@@ -67,6 +68,8 @@ export class PlayerController {
 
   start(): void {
     this.scan();
+    window.addEventListener('pagehide', () => this.updatePresence(false));
+    window.addEventListener('pageshow', () => this.scan());
     this.observer = new MutationObserver(() => this.scan());
     this.observer.observe(document.documentElement, { childList: true, subtree: true });
     // Плееры иногда подменяют <video> без мутаций в нашем поддереве — добиваем поллингом.
@@ -115,6 +118,10 @@ export class PlayerController {
   /** Найти и при необходимости переподключиться к активному <video>. */
   private scan(): void {
     const candidate = this.pickActiveVideo();
+    if (!candidate && this.video) {
+      if (this.isBuffering) this.setBuffering(false);
+      this.detach();
+    }
     if (candidate && candidate !== this.video) {
       this.attach(candidate);
     }
@@ -156,12 +163,12 @@ export class PlayerController {
     const adapter = findAdapter(location.hostname, document);
     if (adapter) {
       const v = adapter.pick(document);
-      if (v) return v;
+      if (v && isVideoCandidate(v)) return v;
       // адаптер не нашёл — мягко откатываемся к универсальной эвристике ниже
     }
 
     // Универсальный фолбэк (с проникновением в открытые shadow root).
-    const videos = queryVideosDeep();
+    const videos = queryVideosDeep().filter(video => isVideoCandidate(video));
     if (videos.length === 0) return null;
 
     // 1) реально играющее видео — лучший признак активного плеера

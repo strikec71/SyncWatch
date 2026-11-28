@@ -13,7 +13,7 @@ import type { NavReportMsg } from '../shared/messages';
 const SPA_POLL_MS = 1000;      // как часто сверяем location.href (SPA-переходы без reload)
 const REASSERT_MS = 5000;      // ре-репорт неизменного URL — восстановление baseline в SW
 
-export function startNavSync(): void {
+export function startNavSync(onNavigate: () => void = () => {}): void {
   if (window.top !== window) return;
 
   let last = location.href;
@@ -31,6 +31,7 @@ export function startNavSync(): void {
     const now = location.href;
     if (now !== last) {
       last = now;
+      onNavigate();
       report(); // SPA-переход (смена серии без полной перезагрузки)
     } else if (Date.now() - lastSentAt >= REASSERT_MS) {
       report(); // идемпотентный ре-репорт: хаб проигнорит, если baseline уже стоит

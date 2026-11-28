@@ -1,9 +1,9 @@
 {
   "extensionName": {
-    "message": "SyncWatch"
+    "message": "SyncWatch — 一起看视频"
   },
   "extensionDescription": {
-    "message": "一起看视频：支持最多 10 人同步播放。"
+    "message": "与朋友一起看视频：支持最多 10 人同步播放和聊天。无需 SyncWatch 账号。"
   },
   "actionTitle": {
     "message": "SyncWatch — 显示或隐藏面板"

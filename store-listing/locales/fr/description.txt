@@ -1,13 +1,13 @@
-Regardez des vidéos ensemble : lecture synchronisée pour 10 personnes maximum.
+Regardez des vidéos entre amis : lecture synchronisée et chat pour 10 personnes maximum. Sans compte SyncWatch.
 
 Synchronisez la lecture, la pause, les déplacements dans la vidéo et la vitesse. Le mode solo permet de regarder indépendamment, puis de revenir à la synchronisation sans quitter le salon ni le chat.
 
-En mode normal, les commandes, les participants et le chat partagent un panneau. En plein écran, les panneaux se placent sur les bords de la vidéo. Les messages reçus peuvent aussi apparaître sous forme de texte qui s’efface au-dessus de la zone des sous-titres.
+Le panneau apparaît lorsqu’un lecteur vidéo est détecté. Déplacez ou réduisez la fenêtre et modifiez les paramètres à l’intérieur. En plein écran, placez les trois panneaux translucides où vous le souhaitez. Les vidéos masquées et les aperçus du catalogue n’ouvrent pas le panneau.
 
 Pour commencer
 1. Installez l’extension dans le navigateur de chaque participant et ouvrez la même vidéo accessible à tous.
 2. Choisissez Créer un salon, puis Inviter. La création du salon vous connecte automatiquement.
-3. Ouvrez l’invitation dans le second navigateur et autorisez son serveur dans les paramètres. Le serveur par défaut est inclus ; aucun compte SyncWatch ni serveur personnel à configurer.
+3. Ouvrez l’invitation dans le second navigateur, vérifiez le salon et le serveur dans le panneau, enregistrez les paramètres et rejoignez le salon. Le serveur par défaut est inclus ; aucun compte SyncWatch ni serveur personnel à configurer.
 
 Fonctionne avec les lecteurs vidéo HTML compatibles. Chaque participant doit disposer de son propre accès à la vidéo, avec un abonnement si nécessaire. SyncWatch ne fournit pas de vidéos, ne contourne pas les restrictions d’accès et ne garantit pas tous les sites. Si la lecture automatique est bloquée, cliquez sur Lecture.
 

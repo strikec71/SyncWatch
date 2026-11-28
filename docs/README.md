@@ -19,6 +19,8 @@
 ## Prepare a release
 
 - [Changelog](../CHANGELOG.md)
+- [0.12.2 patch preparation](releases/0.12.2.md)
+- [0.12.1 release preparation](releases/0.12.1.md)
 - [0.12.0 release preparation](releases/0.12.0.md)
 - [Current release status](releases/STATUS.md)
 - [Build, sign and publish](PUBLISHING.md)

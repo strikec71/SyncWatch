@@ -1,13 +1,13 @@
-Cùng xem video: đồng bộ phát cho tối đa 10 người.
+Xem video cùng bạn bè: đồng bộ phát và trò chuyện cho tối đa 10 người. Không cần tài khoản SyncWatch.
 
 Đồng bộ phát, tạm dừng, tua và tốc độ video. Chế độ xem riêng cho phép xem độc lập rồi quay lại đồng bộ mà không rời phòng hoặc cuộc trò chuyện.
 
-Ở chế độ thường, điều khiển phòng, người tham gia và trò chuyện nằm trong một bảng. Khi toàn màn hình, các bảng được bố trí ở rìa video. Tin nhắn đến cũng có thể hiện dưới dạng chữ rồi mờ dần phía trên vùng phụ đề.
+Tiện ích xuất hiện khi phát hiện trình phát video. Bạn có thể di chuyển, thu gọn cửa sổ và thay đổi cài đặt ngay trong đó. Ở chế độ toàn màn hình, hãy đặt ba bảng bán trong suốt tại vị trí phù hợp. Video ẩn và bản xem trước trong danh mục không mở tiện ích.
 
 Cách bắt đầu
 1. Cài tiện ích trong trình duyệt của từng người và mở cùng một video mà tất cả đều có quyền truy cập.
 2. Tạo phòng rồi gửi lời mời. Khi tạo phòng, bạn sẽ tự động được kết nối.
-3. Mở lời mời trong trình duyệt thứ hai và chấp thuận máy chủ chuyển tiếp trong Cài đặt. Đã có máy chủ mặc định; không cần tài khoản SyncWatch hoặc tự cấu hình máy chủ.
+3. Mở lời mời trong trình duyệt thứ hai, kiểm tra phòng và máy chủ trong tiện ích, lưu cài đặt rồi tham gia phòng. Đã có máy chủ mặc định; không cần tài khoản SyncWatch hoặc tự cấu hình máy chủ.
 
 Hoạt động với trình phát video HTML tương thích. Mỗi người cần có quyền truy cập riêng vào video, kể cả gói đăng ký nếu được yêu cầu. SyncWatch không cung cấp video, không vượt hạn chế truy cập và không bảo đảm hỗ trợ mọi trang. Nếu tự động phát bị chặn, hãy nhấn Phát.
 

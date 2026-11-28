@@ -1,9 +1,9 @@
 {
   "extensionName": {
-    "message": "SyncWatch"
+    "message": "SyncWatch — Watch Videos Together"
   },
   "extensionDescription": {
-    "message": "Watch videos together: synchronized playback for up to 10 people."
+    "message": "Watch videos together with friends. Sync playback and chat in rooms for up to 10 people. No SyncWatch account required."
   },
   "actionTitle": {
     "message": "SyncWatch — show/hide panel"

@@ -1,9 +1,9 @@
-# pl — SyncWatch 0.12.0
+# pl — SyncWatch 0.12.1
 
-Destination: Chrome developer dashboard → Store listing → language pl.
+Destination: Chrome Web Store, locale pl.
 
-Name: SyncWatch (9 Unicode code points; manifest localized message).
-Short description: Oglądajcie filmy razem: zsynchronizowane odtwarzanie dla maksymalnie 10 osób. (77 Unicode code points; packaged metadata).
-Long description: description.txt (2192 Unicode code points; dashboard limit observed 16000).
+Name: SyncWatch — Oglądajcie filmy razem (34 Unicode code points; packaged metadata).
+Short description: Oglądaj filmy ze znajomymi: synchronizacja i czat dla maksymalnie 10 osób. Bez konta SyncWatch. (95 Unicode code points; packaged metadata).
+Long description: description.txt (2272 Unicode code points).
 
-Translation is machine-assisted and semantically checked against the English claim set; no independent native-editor sign-off is claimed. All locales use the same capabilities, setup sequence and access/privacy limits. Global English screenshots can serve as fallback; localized images, when present, are listed in verification.md. This file is a preparation record, not evidence of dashboard saving.
+Machine-assisted localization checked against the actual 0.12.1 flow; no independent native-language review claimed. Publication status is recorded separately.

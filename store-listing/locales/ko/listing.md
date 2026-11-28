@@ -1,9 +1,9 @@
-# ko — SyncWatch 0.12.0
+# ko — SyncWatch 0.12.1
 
-Destination: Chrome developer dashboard → Store listing → language ko.
+Destination: Chrome Web Store, locale ko.
 
-Name: SyncWatch (9 Unicode code points; manifest localized message).
-Short description: 함께 동영상 시청: 최대 10명까지 재생을 동기화합니다. (31 Unicode code points; packaged metadata).
-Long description: description.txt (1166 Unicode code points; dashboard limit observed 16000).
+Name: SyncWatch — 함께 동영상 보기 (21 Unicode code points; packaged metadata).
+Short description: 친구와 동영상을 함께 보세요. 최대 10명까지 재생 동기화와 채팅을 지원합니다. SyncWatch 계정은 필요 없습니다. (67 Unicode code points; packaged metadata).
+Long description: description.txt (1246 Unicode code points).
 
-Translation is machine-assisted and semantically checked against the English claim set; no independent native-editor sign-off is claimed. All locales use the same capabilities, setup sequence and access/privacy limits. Global English screenshots can serve as fallback; localized images, when present, are listed in verification.md. This file is a preparation record, not evidence of dashboard saving.
+Machine-assisted localization checked against the actual 0.12.1 flow; no independent native-language review claimed. Publication status is recorded separately.

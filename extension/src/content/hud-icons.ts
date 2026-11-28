@@ -4,6 +4,7 @@ const paths: Record<string, string> = {
   people: '<circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 4a3 3 0 0 1 0 6m3 10v-2a6 6 0 0 0-2-4.5"/>',
   crown: '<path d="m3 7 4 4 5-7 5 7 4-4-2 12H5L3 7Z"/>',
   invite: '<path d="M12 16V3m-5 5 5-5 5 5M5 13v7h14v-7"/>',
+  minus: '<path d="M5 12h14"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   join: '<path d="M13 4h7v16h-7M3 12h13m-5-5 5 5-5 5"/>',
   leave: '<path d="M10 4H3v16h7m4-13 5 5-5 5m-6-5h11"/>',

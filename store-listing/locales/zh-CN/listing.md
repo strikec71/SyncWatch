@@ -1,9 +1,9 @@
-# zh-CN — SyncWatch 0.12.0
+# zh-CN — SyncWatch 0.12.1
 
-Destination: Chrome developer dashboard → Store listing → language zh_CN.
+Destination: Chrome Web Store, locale zh-CN.
 
-Name: SyncWatch (9 Unicode code points; manifest localized message).
-Short description: 一起看视频：支持最多 10 人同步播放。 (20 Unicode code points; packaged metadata).
-Long description: description.txt (837 Unicode code points; dashboard limit observed 16000).
+Name: SyncWatch — 一起看视频 (17 Unicode code points; packaged metadata).
+Short description: 与朋友一起看视频：支持最多 10 人同步播放和聊天。无需 SyncWatch 账号。 (42 Unicode code points; packaged metadata).
+Long description: description.txt (876 Unicode code points).
 
-Translation is machine-assisted and semantically checked against the English claim set; no independent native-editor sign-off is claimed. All locales use the same capabilities, setup sequence and access/privacy limits. Global English screenshots can serve as fallback; localized images, when present, are listed in verification.md. This file is a preparation record, not evidence of dashboard saving.
+Machine-assisted localization checked against the actual 0.12.1 flow; no independent native-language review claimed. Publication status is recorded separately.

@@ -87,7 +87,7 @@
   "notifications": "通知",
   "privateChat": "SyncWatch 私人聊天",
   "privateMessages": "SyncWatch 訊息",
-  "extensionDescription": "一起看影片：支援最多 10 人同步播放。",
+  "extensionDescription": "與朋友一起看影片：支援最多 10 人同步播放和聊天。不需要 SyncWatch 帳號。",
   "actionTitle": "SyncWatch — 顯示或隱藏面板",
   "interrupted": "連線中斷，正在重新連線…",
   "ownAd": "你正在播放廣告，房間中的其他人正在等候。",
@@ -135,5 +135,7 @@
   "privacyAnalytics": "SyncWatch 沒有帳號系統、廣告、分析或追蹤指令碼，也不會出售你的資料。請選擇你願意與房間中所有人分享的顯示名稱與聊天內容。",
   "privacyContactHeading": "變更與聯絡方式",
   "privacyContact": "資料處理方式變更時，我們會更新本頁面及其生效日期。隱私權相關問題：",
-  "participant": "參與者"
+  "participant": "參與者",
+  "videoNotFound": "未偵測到影片播放器。開啟含有影片的頁面，即可使用 SyncWatch 小工具。",
+  "extensionName": "SyncWatch — 一起看影片"
 }

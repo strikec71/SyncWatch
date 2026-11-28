@@ -42,6 +42,8 @@ export class Overlay {
   private wanted = false;
   private lastConnect = 0;
   private connecting = false;
+  private saving = false;
+  private pendingInvite: InviteCandidate | null = null;
   private activeServer = '';
   private roomErrorKey = '';
   private destroyed = false;
@@ -111,7 +113,20 @@ export class Overlay {
     this.$('mode').addEventListener('click', () => {
       void browser.runtime.sendMessage({ kind: 'set-mode', detached: !this.last?.detached }).then(() => this.refresh()).catch(() => {});
     }, { signal });
-    this.$('settings-toggle').addEventListener('click', () => this.requestSettings(), { signal });
+    this.$('settings-toggle').addEventListener('click', () => this.openSettings(this.$('settings-form').hidden), { signal });
+    this.$('minimize').addEventListener('click', () => {
+      const minimized = this.$('hud').dataset.minimized !== 'true';
+      this.$('hud').dataset.minimized = String(minimized);
+      this.$('minimize').setAttribute('aria-expanded', String(!minimized));
+      this.$('minimize').dataset.title = minimized ? 'showPanel' : 'hidePanel';
+      this.$('minimize').title = t(minimized ? 'showPanel' : 'hidePanel');
+      this.$('minimize').setAttribute('aria-label', t(minimized ? 'showPanel' : 'hidePanel'));
+      this.$('minimize').innerHTML = icon(minimized ? 'plus' : 'minus');
+      const rect = this.$('shell').getBoundingClientRect();
+      this.position.x += Math.max(8-rect.left, Math.min(0, innerWidth-rect.right-8));
+      this.position.y += Math.max(8-rect.top, Math.min(0, innerHeight-rect.bottom-8));
+      this.$('shell').style.translate = `${this.position.x}px ${this.position.y}px`;
+    }, { signal });
     this.$('settings-form').addEventListener('submit', event => { event.preventDefault(); void this.save(); }, { signal });
     this.$('language').addEventListener('change', () => {
       const language = normalizeLanguage((this.$('language') as HTMLSelectElement).value);
@@ -131,7 +146,7 @@ export class Overlay {
       if (next.language !== getLanguage()) { setLanguage(next.language); this.localize(); }
       // An active tab's room and relay belong to that session, not to another tab's defaults.
       if (!this.last?.connected && !this.wanted) {
-        this.syncField('room', next.room); this.syncField('server', next.serverUrl); this.activeServer = next.serverUrl;
+        this.syncField('server', next.serverUrl); this.activeServer = next.serverUrl;
       }
       this.syncField('device-name', next.deviceName); this.syncField('drift', next.driftThreshold);
       if (this.shadow?.activeElement !== this.field('auto')) this.field('auto').checked = next.autoConnect;
@@ -145,8 +160,6 @@ export class Overlay {
     void this.refresh();
     this.poll = window.setInterval(() => void this.refresh(), 2000);
   }
-  /** Kept for video availability lifecycle; no unrelated filler or collapsed pill is introduced. */
-  setVideoAvailable(_available: boolean): void {}
   private syncField(id: string, value: string | number): void {
     if (this.shadow?.activeElement !== this.field(id)) this.field(id).value = String(value);
   }
@@ -165,6 +178,12 @@ export class Overlay {
     this.rosterKey = ''; this.render(this.last); this.chat?.setLanguage(); this.banner?.setLanguage();
   }
   private openSettings(open: boolean): void {
+    if (!open) this.pendingInvite = null;
+    const action = this.$('settings-save').querySelector<HTMLElement>('[data-i18n]');
+    if (action) {
+      action.dataset.i18n = this.pendingInvite ? 'connect' : 'save';
+      action.textContent = t(action.dataset.i18n);
+    }
     this.$('settings-form').hidden = !open;
     this.$('settings-toggle').setAttribute('aria-expanded', String(open));
     wakeSurface(this.$('controls'));
@@ -176,10 +195,58 @@ export class Overlay {
     this.field('room').setAttribute('aria-invalid', String(!!text));
   }
   private requestSettings(candidate?:InviteCandidate):void {
-    void browser.runtime.sendMessage({kind:'open-settings',...(candidate??{})}).catch(()=>this.toasts?.show(t('error'),true));
+    if (candidate) {
+      this.pendingInvite = candidate;
+      this.field('room').value = candidate.room;
+      if (candidate.serverUrl) this.field('server').value = candidate.serverUrl;
+    }
+    this.openSettings(true);
   }
   offerInvite(candidate:InviteCandidate):void {this.requestSettings(candidate);}
-  private async save():Promise<void>{this.requestSettings();}
+  private async save():Promise<void>{
+    if (this.saving) return;
+    const serverUrl = normalizeRelayUrl(this.field('server').value);
+    const deviceName = this.field('device-name').value.trim();
+    const driftThreshold = Number(this.field('drift').value);
+    if (!serverUrl || !deviceName || !Number.isFinite(driftThreshold) || driftThreshold < .1 || driftThreshold > 10) {
+      this.toasts?.show(t('settingsInvalid'), true); return;
+    }
+    const acceptedInvite = this.pendingInvite;
+    const acceptedRoom = normalizeRoomCode(this.field('room').value);
+    if (acceptedInvite && !isValidRoomCode(acceptedRoom)) {
+      this.showError('codeInvalid'); return;
+    }
+    this.saving = true;
+    (this.$('settings-save') as HTMLButtonElement).disabled = true;
+    try {
+      const previous = await loadSettings();
+      await saveSettings({serverUrl, deviceName, driftThreshold, autoConnect:this.field('auto').checked,
+        trustedRelayUrls:[...new Set([...previous.trustedRelayUrls, serverUrl])].slice(-32)});
+      this.activeServer = serverUrl;
+      if (this.destroyed) return;
+      this.pendingInvite = null;
+      this.openSettings(false);
+      this.toasts?.show(t('settingsDone'));
+      if (acceptedInvite) {
+        // Saving the explicit invitation proposal is its acceptance, not a separate setup step.
+        this.operation++;
+        this.wanted = false; this.connecting = false;
+        if (this.last?.connected || this.last?.connectionState === 'connecting' || this.last?.connectionState === 'reconnecting') {
+          await browser.runtime.sendMessage({ kind: 'disconnect' });
+          await this.refresh();
+        }
+        if (!this.destroyed) {
+          this.field('room').value = acceptedRoom;
+          this.field('server').value = serverUrl;
+          await this.join();
+        }
+      }
+    } catch { this.toasts?.show(t('error'), true); }
+    finally {
+      this.saving = false;
+      if (!this.destroyed) (this.$('settings-save') as HTMLButtonElement).disabled = false;
+    }
+  }
   private async join(): Promise<void> {
     if (this.connecting || this.last?.connected) return;
     const room = normalizeRoomCode(this.field('room').value);
@@ -312,22 +379,35 @@ export class Overlay {
     void browser.runtime.sendMessage({kind:'hud-fullscreen',fullscreen:available}).catch(()=>{});
   }
   private enableDrag(signal: AbortSignal): void {
-    let drag: {id:number,x:number,y:number,baseX:number,baseY:number}|null=null;
-    const handle=this.$('drag-handle'), shell=this.$('shell');
-    handle.addEventListener('pointerdown',event=>{
-      if(this.fullscreen || event.button!==0 || (event.target as Element).closest('button,select') || drag) return;
-      drag={id:event.pointerId,x:event.clientX,y:event.clientY,baseX:this.position.x,baseY:this.position.y}; handle.setPointerCapture(event.pointerId);
-    },{signal});
-    handle.addEventListener('pointermove',event=>{
-      if(!drag||event.pointerId!==drag.id) return;
-      const rect=shell.getBoundingClientRect();
-      const x=drag.baseX+event.clientX-drag.x, y=drag.baseY+event.clientY-drag.y;
-      this.position.x=Math.max(-(innerWidth-rect.width-16),Math.min(8,x));
-      this.position.y=Math.max(-8,Math.min(innerHeight-rect.height-32,y));
-      shell.style.translate=`${this.position.x}px ${this.position.y}px`;
-    },{signal});
-    for(const type of ['pointerup','pointercancel','lostpointercapture']) handle.addEventListener(type,()=>{drag=null;},{signal});
-    window.addEventListener('resize',()=>{this.position={x:0,y:0};shell.style.translate='none';},{signal});
+    const shell = this.$('shell');
+    const positions = new Map<HTMLElement, {x:number;y:number}>();
+    let drag: {id:number;el:HTMLElement;x:number;y:number;left:number;top:number;width:number;height:number;baseX:number;baseY:number}|null = null;
+    this.shadow!.addEventListener('pointerdown', event => {
+      if (!(event instanceof PointerEvent) || event.button !== 0 || drag) return;
+      const target = event.target as Element;
+      if (target.closest('button,input,select,textarea,a,label,iframe,[contenteditable=true],#private-chat')) return;
+      const el = this.fullscreen ? target.closest<HTMLElement>('.hud-surface') : shell;
+      if (!el || !shell.contains(target)) return;
+      const rect = el.getBoundingClientRect(), base = this.fullscreen ? positions.get(el) ?? {x:0,y:0} : this.position;
+      drag = {id:event.pointerId,el,x:event.clientX,y:event.clientY,left:rect.left,top:rect.top,width:rect.width,height:rect.height,baseX:base.x,baseY:base.y};
+      el.setPointerCapture(event.pointerId);
+      event.preventDefault();
+    }, {signal});
+    this.shadow!.addEventListener('pointermove', event => {
+      if (!(event instanceof PointerEvent) || !drag || event.pointerId !== drag.id) return;
+      const dx = Math.max(8-drag.left,Math.min(innerWidth-drag.width-8-drag.left,event.clientX-drag.x));
+      const dy = Math.max(8-drag.top,Math.min(innerHeight-drag.height-8-drag.top,event.clientY-drag.y));
+      const position = {x:drag.baseX+dx,y:drag.baseY+dy};
+      if (this.fullscreen) positions.set(drag.el,position); else this.position=position;
+      drag.el.style.translate = `${position.x}px ${position.y}px`;
+    }, {signal});
+    for (const type of ['pointerup','pointercancel','lostpointercapture']) this.shadow!.addEventListener(type,()=>{drag=null;},{signal});
+    const reset = () => {
+      drag=null; positions.clear(); this.position={x:0,y:0}; shell.style.translate='none';
+      this.shadow!.querySelectorAll<HTMLElement>('.hud-surface').forEach(el=>el.style.translate='none');
+    };
+    window.addEventListener('resize',reset,{signal});
+    document.addEventListener('fullscreenchange',reset,{signal});
   }
   showNotice(text: string, error = false): void { this.toasts?.show(translateNotice(text), error); }
   applyBanner(msg: BannerMsg): void { this.banner?.apply(msg); }

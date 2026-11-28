@@ -101,6 +101,7 @@ export async function connect(
     s.lastNavSentAt = 0;
     s.lastSigSentAt = 0;
     s.lastLeftUrl = '';
+    s.initialRoomNavUntil = Date.now() + 60000;
   }
   s.error = undefined;
   s.connectionState = s.reconnectAttempt > 0 ? 'reconnecting' : 'connecting';

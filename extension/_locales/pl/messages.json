@@ -1,9 +1,9 @@
 {
   "extensionName": {
-    "message": "SyncWatch"
+    "message": "SyncWatch — Oglądajcie filmy razem"
   },
   "extensionDescription": {
-    "message": "Oglądajcie filmy razem: zsynchronizowane odtwarzanie dla maksymalnie 10 osób."
+    "message": "Oglądaj filmy ze znajomymi: synchronizacja i czat dla maksymalnie 10 osób. Bez konta SyncWatch."
   },
   "actionTitle": {
     "message": "SyncWatch — pokaż/ukryj panel"

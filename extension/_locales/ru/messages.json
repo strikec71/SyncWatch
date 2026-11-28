@@ -1,9 +1,9 @@
 {
   "extensionName": {
-    "message": "SyncWatch"
+    "message": "SyncWatch — совместный просмотр видео"
   },
   "extensionDescription": {
-    "message": "Смотрите видео вместе: синхронное воспроизведение для группы до 10 человек."
+    "message": "Смотрите видео вместе с друзьями: синхронизация и чат для группы до 10 человек. Без аккаунта SyncWatch."
   },
   "actionTitle": {
     "message": "SyncWatch — показать/скрыть панель"

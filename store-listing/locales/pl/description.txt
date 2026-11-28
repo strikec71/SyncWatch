@@ -1,13 +1,13 @@
-Oglądajcie filmy razem: zsynchronizowane odtwarzanie dla maksymalnie 10 osób.
+Oglądaj filmy ze znajomymi: synchronizacja i czat dla maksymalnie 10 osób. Bez konta SyncWatch.
 
 Synchronizuj odtwarzanie, pauzę, przewijanie i prędkość. Tryb solo pozwala oglądać niezależnie, a potem wrócić do synchronizacji bez opuszczania pokoju i czatu.
 
-W trybie zwykłym sterowanie, uczestnicy i czat są w jednym panelu. Na pełnym ekranie panele rozkładają się przy krawędziach filmu. Przychodzące wiadomości mogą też pojawiać się jako zanikający tekst nad obszarem napisów.
+Panel pojawia się po wykryciu odtwarzacza wideo. Przesuwaj lub minimalizuj okno i zmieniaj ustawienia w jego wnętrzu. Na pełnym ekranie możesz dowolnie ustawić trzy półprzezroczyste panele. Ukryte filmy i podglądy katalogu nie otwierają panelu.
 
 Jak zacząć
 1. Zainstaluj rozszerzenie w przeglądarce każdego uczestnika i otwórz ten sam film dostępny dla wszystkich.
 2. Utwórz pokój, a potem wyślij zaproszenie. Utworzenie pokoju automatycznie z nim łączy.
-3. Otwórz zaproszenie w drugiej przeglądarce i zatwierdź serwer w ustawieniach. Domyślny serwer jest dołączony; konto SyncWatch ani konfiguracja własnego serwera nie są potrzebne.
+3. Otwórz zaproszenie w drugiej przeglądarce, sprawdź pokój i serwer w panelu, zapisz ustawienia i dołącz do pokoju. Domyślny serwer jest dołączony; konto SyncWatch ani konfiguracja własnego serwera nie są potrzebne.
 
 Działa ze zgodnymi odtwarzaczami wideo HTML. Każdy uczestnik musi mieć własny dostęp do filmu, w tym wymaganą subskrypcję. SyncWatch nie dostarcza filmów, nie omija ograniczeń dostępu i nie gwarantuje obsługi każdej witryny. Jeśli autoodtwarzanie jest zablokowane, naciśnij Odtwórz.
 

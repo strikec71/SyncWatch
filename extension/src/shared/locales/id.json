@@ -87,7 +87,7 @@
   "notifications": "Notifikasi",
   "privateChat": "Chat pribadi SyncWatch",
   "privateMessages": "Pesan SyncWatch",
-  "extensionDescription": "Tonton video bersama: sinkronisasi pemutaran untuk hingga 10 orang.",
+  "extensionDescription": "Tonton video bersama teman: pemutaran tersinkron dan obrolan hingga 10 orang. Tanpa akun SyncWatch.",
   "actionTitle": "SyncWatch — tampilkan/sembunyikan panel",
   "interrupted": "Koneksi terganggu. Menghubungkan ulang…",
   "ownAd": "Iklan Anda sedang diputar. Peserta ruang sedang menunggu.",
@@ -135,5 +135,7 @@
   "privacyAnalytics": "SyncWatch tidak memiliki sistem akun, iklan, analitik, atau skrip pelacakan. SyncWatch tidak menjual data Anda. Pilih nama tampilan dan isi chat yang bersedia Anda bagikan kepada semua orang di ruang Anda.",
   "privacyContactHeading": "Perubahan dan kontak",
   "privacyContact": "Kami memperbarui halaman ini dan tanggal berlakunya saat penanganan data berubah. Pertanyaan tentang privasi:",
-  "participant": "Peserta"
+  "participant": "Peserta",
+  "videoNotFound": "Pemutar video tidak ditemukan. Buka halaman dengan video untuk menggunakan widget SyncWatch.",
+  "extensionName": "SyncWatch — Tonton video bersama"
 }

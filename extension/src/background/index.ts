@@ -9,6 +9,7 @@
 // Засыпание SW гасим WS keepalive (PING) по browser.alarms; аларм-тик итерирует все сессии.
 
 import browser from '../shared/browser';
+import { isPlayerPage } from '../shared/player-page';
 import { translate } from '../shared/i18n';
 import { loadSettings, saveSettings, migrateSettings } from '../shared/settings';
 import type {
@@ -33,7 +34,7 @@ import { connect, disconnect, cancelReconnect, checkWatchdog, checkIdle, reconne
 import { onPlayerEvent, onBuffering, onBeat, onAd, onVideoReady } from './sync';
 import { onNavReport, onMediaSig, onMediaApplyFailed } from './nav';
 import { notifyEvent, notifyPopup, statusSnapshot } from './roster';
-import { onVideoPresence, queryVideoAvailable, forgetTab } from './presence';
+import { onVideoPresence, queryVideoAvailable, beginAvailabilityDelivery, forgetTab } from './presence';
 import { onSendChatMessage } from './chat';
 import { normalizeRelayUrl, isSettingsSender } from '../shared/security';
 import { parseRuntimeInput } from '../shared/runtime-validation';
@@ -86,15 +87,8 @@ browser.runtime.onMessage.addListener(
         sendResponse({ ok: true });
         return;
       case 'open-settings': {
-        const relay = msg.serverUrl === undefined ? null : normalizeRelayUrl(msg.serverUrl);
-        if (msg.serverUrl !== undefined && !relay) { sendResponse({ ok: false, error: 'SERVER_INVALID' }); return; }
-        const fragment = new URLSearchParams();
-        if (tabId != null) fragment.set('tab', String(tabId));
-        if (msg.room) fragment.set('room', msg.room);
-        if (relay) fragment.set('relay', relay);
-        void browser.tabs.create({ url: `${browser.runtime.getURL('settings.html')}#${fragment}` })
-          .then(() => sendResponse({ ok: true })).catch(() => sendResponse({ ok: false, error: 'SETTINGS_FAILED' }));
-        return true;
+        sendResponse({ ok: false, error: 'SETTINGS_IN_WIDGET' });
+        return;
       }
       case 'approve-connection': {
         if (!isSettingsSender(sender, browser.runtime.id, browser.runtime.getURL('settings.html'))) {
@@ -215,12 +209,13 @@ browser.runtime.onMessage.addListener(
       case 'video-presence':
         // Любой фрейм сообщает, есть ли в нём <video>. Хаб агрегирует по вкладке и
         // пушит доступность в островок (frame 0) — чтобы он не всплывал на страницах без видео.
-        if (tabId != null) onVideoPresence(tabId, frameId, msg.present);
+        if (tabId != null) onVideoPresence(tabId, frameId, msg.present && (!sender.tab?.url || isPlayerPage(sender.tab.url)));
         return;
       case 'query-video':
+        if (tabId != null && frameId === 0) beginAvailabilityDelivery(tabId);
         // Верхний фрейм при загрузке спрашивает: есть ли уже видео в этой вкладке
         // (дочерние фреймы могли отрепортить раньше, чем островок подписался на push).
-        sendResponse({ available: tabId != null && queryVideoAvailable(tabId) });
+        sendResponse({ available: tabId != null && (!sender.tab?.url || isPlayerPage(sender.tab.url)) && queryVideoAvailable(tabId) });
         return;
       case 'send-chat-message': {
         const session = tabId != null ? peekSession(tabId) : undefined;

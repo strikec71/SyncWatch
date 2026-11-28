@@ -1,9 +1,9 @@
 {
   "extensionName": {
-    "message": "SyncWatch"
+    "message": "SyncWatch — شاهدوا الفيديو معًا"
   },
   "extensionDescription": {
-    "message": "شاهدوا الفيديو معًا: تشغيل متزامن لما يصل إلى 10 أشخاص."
+    "message": "شاهد الفيديو مع أصدقائك: تشغيل متزامن ودردشة لما يصل إلى 10 أشخاص. لا حاجة إلى حساب SyncWatch."
   },
   "actionTitle": {
     "message": "SyncWatch — إظهار اللوحة أو إخفاؤها"

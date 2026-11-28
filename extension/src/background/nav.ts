@@ -38,6 +38,7 @@ export const normalizeSyncUrl = normalizeNavigationUrl;
 
 /** Leaving the approved site suspends navigation instead of exporting the new site's address. */
 function suspendNavigation(s: Session): void {
+  s.initialRoomNavUntil = 0;
   s.navSuspended = true;
   s.pageUrl = '';
   s.expectedNav = null;
@@ -160,6 +161,7 @@ export function onNavReport(s: Session, rawUrl: string): void {
       requestGateResync(s);
       return;
     case 'broadcast':
+      s.initialRoomNavUntil = 0;
       s.lastLeftUrl = s.pageUrl; // покинутый URL — против эхо-отката снапшотом (Fix 3)
       s.lastLeftAt = now;
       s.pageUrl = url;
@@ -281,13 +283,27 @@ export function onMediaApplyFailed(s: Session, actualSig: string | null): void {
  *  без перезагрузки (иначе гибнет островок у новичка, стоящего на нужной странице). */
 export async function applyRemoteNav(s: Session, msg: NavMessage): Promise<void> {
   if (s.navSuspended || !s.approvedOrigin) return;
+  const epoch = s.connectEpoch;
   let actual: string | null;
   try { actual = approvedPage(s, (await browser.tabs.get(s.tabId)).url); }
   catch { return; }
-  if (!actual) { suspendNavigation(s); return; }
+  if (s.connectEpoch !== epoch || !s.connected || s.intentionalClose) return;
+  // Page and player snapshots arrive back-to-back. While the page is changing,
+  // an async tabs.get may still return its old origin. Wait for the new document's
+  // ready/resync instead of suspending the session or applying old-frame selections.
+  if (msg.scope === 'player' && liveExpected(s, Date.now()) !== null) return;
+  if (!actual) {
+    if (liveExpected(s, Date.now()) !== null) return;
+    suspendNavigation(s); return;
+  }
   if (msg.scope === 'player') { applyRemoteMediaNav(s, msg); return; }
   if (msg.url === undefined) return;
-  const url = approvedPage(s, msg.url);
+  const initialHostPage = !s.detached && !amHost(s) && s.initialRoomNavUntil > Date.now() &&
+    msg.to === s.myConnId && msg.from != null && s.roster.get(msg.from)?.isHost === true;
+  // Joining explicitly follows the owner's initial page, even from another site.
+  // Only the directed host snapshot gets this one-shot permission; subsequent NAV
+  // remains pinned to the approved origin, with the usual public-HTTPS URL filter.
+  const url = initialHostPage ? normalizeSyncUrl(msg.url) : approvedPage(s, msg.url);
   if (url === null) return;
   noteActivity(s);
 
@@ -306,10 +322,13 @@ export async function applyRemoteNav(s: Session, msg: NavMessage): Promise<void>
     leftAt: s.lastLeftAt,
     leftWindowMs: EXPECTED_NAV_TTL_MS,
   });
-  if (decision === 'ignore') return;
+  if (decision === 'ignore') {
+    if (initialHostPage && actual === url) s.initialRoomNavUntil = 0;
+    return;
+  }
 
   // The browser supplied the current page above; an exact match needs no reload.
-  if (actual === url) { s.pageUrl = url; return; }
+  if (actual === url) { s.pageUrl = url; s.initialRoomNavUntil = 0; return; }
 
   s.expectedNav = url;
   s.expectedNavAt = Date.now();
@@ -319,7 +338,18 @@ export async function applyRemoteNav(s: Session, msg: NavMessage): Promise<void>
   s.lastSync = null;      // анти-эхо старого документа сбрасываем
   resetTabFrames(s.tabId); // presence старого документа больше не действует
   notifyEvent(s, `${peerName(s, msg.from)} переключил(а) страницу — переходим…`);
-  browser.tabs.update(s.tabId, { url }).catch(() => { /* нет host-прав (FF) / вкладка ушла */ });
+  const previousOrigin = s.approvedOrigin;
+  if (initialHostPage) {
+    s.approvedOrigin = new URL(url).origin;
+    s.initialRoomNavUntil = 0;
+  }
+  try {
+    await browser.tabs.update(s.tabId, { url });
+  } catch {
+    if (s.connectEpoch !== epoch) return;
+    if (initialHostPage) s.approvedOrigin = previousOrigin;
+    s.pageUrl = actual; s.expectedNav = null; s.navFromName = '';
+  }
 }
 
 /** Клиентский гейт трансляции NAV — зеркалит серверный canNavigate (roomLogic.ts): без

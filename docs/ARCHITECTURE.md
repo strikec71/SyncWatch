@@ -32,7 +32,7 @@ At two participants, playback control is symmetric. At three or more, host and g
 - The viewing page is untrusted. The HUD shell has a closed shadow root and accepts trusted user actions.
 - Chat input, history and captions render in extension-origin frames, registered through short-lived role-scoped capabilities bound to their session/frame.
 - Parent frame channels carry geometry, focus and presentation state, not chat text or admission capabilities.
-- `settings.html` is extension-owned and not web-accessible. New relay approval requires its exact runtime sender.
+- Relay approval is explicit through the trusted settings form inside the closed-shadow widget. The standalone settings page is not packaged. Saving an invitation proposal connects immediately.
 - `shared/runtime-validation.ts`, `protocol.ts`, `security.ts` and `room-code.ts` validate incoming data and URLs.
 
 These controls do not prevent a hostile site from obscuring or moving an embedded interface. They also do not hide room contents from the relay.
@@ -47,4 +47,10 @@ Each room is isolated by its case-sensitive code and supports up to ten joined p
 
 `shared/locales/*.json` contains the 19 catalogs; `shared/i18n.ts` selects strings. `scripts/localize.mjs` validates keys/placeholders and generates `_locales` metadata and supplementary copy. English is the initial UI language; Arabic uses RTL.
 
-The extension version is 0.12.0. The Worker's `/version` and Firefox `/updates.json` metadata track the separately published distribution state and must not be advanced merely because a development ZIP was built. See [publishing](PUBLISHING.md).
+The extension version is 0.12.2. The Worker's `/version` and Firefox `/updates.json` metadata track the separately published distribution state and must not be advanced merely because a development ZIP was built. See [publishing](PUBLISHING.md).
+
+## Reload recovery and initial room alignment (0.12.2)
+
+Video-presence delivery does not retain failed notifications, and a new top document resets its delivery cache. Visible top frames periodically query availability to recover missed iframe notifications after reload. Related blank player frames are eligible for injection; Chrome additionally uses origin fallback for related blob/data frames.
+
+Explicit connection grants one initial directed host-page alignment for up to sixty seconds. Only the current host's snapshot addressed to our connection ID may establish the initial destination on another public HTTPS site. The existing URL filters remain in force; the viewing origin is pinned afterward. Navigation checks connection epochs and does not apply player selections to a document that is still being replaced.

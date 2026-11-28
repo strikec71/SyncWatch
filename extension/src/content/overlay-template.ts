@@ -16,6 +16,7 @@ ${CAPTION_STYLES}
       <header class="brandbar" id="drag-handle">${icon('mark','brandmark')}<span class="brand">SyncWatch</span>
         <select id="language" aria-label="Language">${LANGUAGES.map(item => `<option value="${item.code}" lang="${item.code}">${item.name}</option>`).join('')}</select>
         <button class="icon-button" id="settings-toggle" type="button" data-title="settings" aria-expanded="false" aria-controls="settings-form">${icon('settings')}</button>
+        <button class="icon-button" id="minimize" type="button" data-title="hidePanel" aria-expanded="true">${icon('minus')}</button>
       </header>
       <div class="room-state" id="room-state" data-state="disconnected"><span class="state-light"></span><div><h1 id="status-title" role="status" aria-live="polite"></h1><p id="status-detail"></p></div></div>
       <label class="room-code-label" for="room" data-i18n="roomCode"></label>
@@ -25,10 +26,10 @@ ${CAPTION_STYLES}
       <div class="invite-row"><button class="btn" id="invite" type="button" disabled>${icon('invite')}<span data-i18n="invite"></span></button><button class="btn quiet" id="mode" type="button" hidden>${icon('solo')}<span id="mode-label"></span></button></div>
       <form class="settings-form" id="settings-form" hidden>
         <label class="field-label"><span data-i18n="deviceName"></span><input id="device-name" dir="auto" type="text" maxlength="40" autocomplete="off" /></label>
-        <label class="field-label"><span data-i18n="server"></span><input id="server" dir="ltr" readonly type="url" placeholder="wss://…" autocomplete="off" spellcheck="false" /></label>
+        <label class="field-label"><span data-i18n="server"></span><input id="server" dir="ltr" type="url" placeholder="wss://…" autocomplete="off" spellcheck="false" /></label>
         <label class="field-label"><span data-i18n="drift"></span><input id="drift" type="number" min="0.1" max="10" step="0.1" /></label>
         <label class="check-label"><input id="auto" type="checkbox" /><span data-i18n="autoConnect"></span></label>
-        <button class="btn" type="submit">${icon('check')}<span data-i18n="save"></span></button>
+        <button class="btn" id="settings-save" type="submit">${icon('check')}<span data-i18n="save"></span></button>
       </form>
     </section>
     <section class="hud-surface hud-transform" id="people-window" aria-label="Participants"><header class="surface-title">${icon('people')}<h2 data-i18n="participants"></h2><span class="count" id="peer-count">0</span></header><div class="participant-list" id="roster"></div></section>

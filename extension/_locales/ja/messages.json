@@ -1,9 +1,9 @@
 {
   "extensionName": {
-    "message": "SyncWatch"
+    "message": "SyncWatch — みんなで動画を視聴"
   },
   "extensionDescription": {
-    "message": "みんなで動画を視聴：最大10人で再生を同期できます。"
+    "message": "友達と動画を一緒に視聴。最大10人で再生を同期し、チャットできます。SyncWatchアカウントは不要です。"
   },
   "actionTitle": {
     "message": "SyncWatch — パネルを表示／非表示"

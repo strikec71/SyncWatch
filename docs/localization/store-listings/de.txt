@@ -1,6 +1,6 @@
-SyncWatch
+SyncWatch — Gemeinsam Videos ansehen
 
-Gemeinsam Videos ansehen: synchronisierte Wiedergabe für bis zu 10 Personen.
+Videos mit Freunden ansehen: synchronisierte Wiedergabe und Chat für bis zu 10 Personen. Ohne SyncWatch-Konto.
 
 SyncWatch synchronisiert die Videowiedergabe und bietet einen Raumchat. Die Video- und Audioinhalte, die du ansiehst, werden dabei nicht übertragen.
 

@@ -1,6 +1,6 @@
-SyncWatch
+SyncWatch — Watch Videos Together
 
-Watch videos together: synchronized playback for up to 10 people.
+Watch videos together with friends. Sync playback and chat in rooms for up to 10 people. No SyncWatch account required.
 
 SyncWatch synchronizes video playback and provides room chat. It does not stream the video or audio you watch.
 

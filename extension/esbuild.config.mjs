@@ -18,7 +18,7 @@ async function buildTarget(target) {
   await rm(outdir, { recursive: true, force: true });
   await mkdir(outdir, { recursive: true });
   await cp(manifestSrc, `${outdir}/manifest.json`);
-  for (const file of ['chat.html','settings.html','settings.css']) await cp(file,`${outdir}/${file}`);
+  for (const file of ['chat.html']) await cp(file,`${outdir}/${file}`);
   await cp('icons', `${outdir}/icons`, { recursive: true });
   await cp('_locales', `${outdir}/_locales`, { recursive: true });
 
@@ -27,7 +27,6 @@ async function buildTarget(target) {
       background: 'src/background/index.ts',
       content: 'src/content/index.ts',
       'chat-frame': 'src/content/chat-frame.ts',
-      settings: 'src/settings.ts',
     },
     bundle: true,
     format: 'iife',

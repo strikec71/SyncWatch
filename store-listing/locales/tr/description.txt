@@ -1,13 +1,13 @@
-Videoları birlikte izleyin: 10 kişiye kadar senkronize oynatma.
+Arkadaşlarınızla video izleyin: 10 kişiye kadar senkronize oynatma ve sohbet. SyncWatch hesabı gerekmez.
 
 Oynatma, duraklatma, videoda atlama ve oynatma hızını eşitleyin. Solo modunda odadan veya sohbetten ayrılmadan bağımsız izleyebilir, ardından eşitlemeye dönebilirsiniz.
 
-Normal modda oda kontrolleri, katılımcılar ve sohbet tek paneldedir. Tam ekranda paneller videonun kenarlarına yerleşir. Gelen mesajlar altyazı alanının üzerinde yalnızca metin olarak görünüp zamanla kaybolabilir.
+Video oynatıcı algılandığında panel görünür. Pencereyi taşıyabilir, küçültebilir ve ayarları içinden değiştirebilirsiniz. Tam ekranda üç yarı saydam paneli istediğiniz yere yerleştirin. Gizli videolar ve katalog önizlemeleri paneli açmaz.
 
 Başlangıç
 1. Her katılımcının tarayıcısına uzantıyı kurun ve herkesin erişebildiği aynı videoyu açın.
 2. Oda oluştur seçeneğini, ardından davet seçeneğini kullanın. Oda oluşturulduğunda otomatik bağlanırsınız.
-3. Daveti ikinci tarayıcıda açın ve Ayarlar’dan aktarma sunucusunu onaylayın. Varsayılan sunucu dahildir; SyncWatch hesabı veya kendi sunucunuzu kurmanız gerekmez.
+3. Daveti ikinci tarayıcıda açın, panelde odayı ve sunucuyu kontrol edin, ayarları kaydedin ve odaya katılın. Varsayılan sunucu dahildir; SyncWatch hesabı veya kendi sunucunuzu kurmanız gerekmez.
 
 Uyumlu HTML video oynatıcılarıyla çalışır. Her katılımcının, gerekiyorsa abonelik dahil, videoya kendi erişimi olmalıdır. SyncWatch video sağlamaz, erişim kısıtlamalarını aşmaz ve tüm sitelerde çalışmayı garanti etmez. Otomatik oynatma engellenirse Oynat’a basın.
 

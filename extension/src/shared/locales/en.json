@@ -87,7 +87,7 @@
   "notifications": "Notifications",
   "privateChat": "SyncWatch private chat",
   "privateMessages": "SyncWatch messages",
-  "extensionDescription": "Watch videos together: synchronized playback for up to 10 people.",
+  "extensionDescription": "Watch videos together with friends. Sync playback and chat in rooms for up to 10 people. No SyncWatch account required.",
   "actionTitle": "SyncWatch — show/hide panel",
   "interrupted": "Connection interrupted. Reconnecting…",
   "ownAd": "Your ad is playing. The room is waiting.",
@@ -135,5 +135,7 @@
   "privacyAnalytics": "SyncWatch has no account system, advertising, analytics or tracking scripts. It does not sell your data. Choose a display name and chat content you are comfortable sharing with everyone in your room.",
   "privacyContactHeading": "Changes and contact",
   "privacyContact": "We update this page and its effective date when data handling changes. Privacy questions:",
-  "participant": "Participant"
+  "participant": "Participant",
+  "videoNotFound": "No video player found. Open a page with a video to use the SyncWatch widget.",
+  "extensionName": "SyncWatch — Watch Videos Together"
 }

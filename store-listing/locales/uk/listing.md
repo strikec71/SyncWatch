@@ -1,9 +1,9 @@
-# uk — SyncWatch 0.12.0
+# uk — SyncWatch 0.12.1
 
-Destination: Chrome developer dashboard → Store listing → language uk.
+Destination: Chrome Web Store, locale uk.
 
-Name: SyncWatch (9 Unicode code points; manifest localized message).
-Short description: Дивіться відео разом: синхронне відтворення для групи до 10 осіб. (65 Unicode code points; packaged metadata).
-Long description: description.txt (2198 Unicode code points; dashboard limit observed 16000).
+Name: SyncWatch — спільний перегляд відео (35 Unicode code points; packaged metadata).
+Short description: Дивіться відео з друзями: синхронізація та чат для групи до 10 осіб. Без облікового запису SyncWatch. (101 Unicode code points; packaged metadata).
+Long description: description.txt (2331 Unicode code points).
 
-Translation is machine-assisted and semantically checked against the English claim set; no independent native-editor sign-off is claimed. All locales use the same capabilities, setup sequence and access/privacy limits. Global English screenshots can serve as fallback; localized images, when present, are listed in verification.md. This file is a preparation record, not evidence of dashboard saving.
+Machine-assisted localization checked against the actual 0.12.1 flow; no independent native-language review claimed. Publication status is recorded separately.

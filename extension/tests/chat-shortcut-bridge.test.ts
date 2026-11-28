@@ -105,3 +105,27 @@ describe('fullscreen chat shortcut bridge', () => {
     expect(send({ kind: 'query-chat-availability' })).toEqual({ enabled: false });
   });
 });
+
+describe('page policy for frame video availability', () => {
+  const report = (url: string, present = true) => bridge.message(
+    {kind:'video-presence',present}, {tab:{id:901,url},frameId:3}, () => {},
+  );
+  const query = (url: string) => {
+    let result: unknown;
+    bridge.message({kind:'query-video'},{tab:{id:901,url},frameId:0}, value => {result=value;});
+    return result;
+  };
+  it.each(['https://www.google.com/search?q=film','https://www.youtube.com/'])('rejects a child-frame preview on %s', url => {
+    report(url);
+    expect(query(url)).toEqual({available:false});
+  });
+  it('accepts an embedded player on a watch page', () => {
+    report('https://video.example/watch');
+    expect(query('https://video.example/watch')).toEqual({available:true});
+  });
+  it('does not reuse a previous watch page availability on the YouTube homepage', () => {
+    report('https://www.youtube.com/watch?v=abc');
+    expect(query('https://www.youtube.com/watch?v=abc')).toEqual({available:true});
+    expect(query('https://www.youtube.com/')).toEqual({available:false});
+  });
+});

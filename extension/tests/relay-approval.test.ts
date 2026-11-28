@@ -54,17 +54,13 @@ afterEach(() => {
 });
 
 describe('extension-owned relay approval boundary', () => {
-  it('opens an extension settings page without approving or connecting the invitation relay', async () => {
-    expect(await request({ kind: 'open-settings', room: 'ABCDE', serverUrl: 'wss://new.example/' })).toEqual({ ok: true });
-    const url = new URL(harness.created.mock.calls[0][0].url);
-    expect(url.protocol + '//' + url.host + url.pathname).toBe('chrome-extension://own-id/settings.html');
-    const fragment = new URLSearchParams(url.hash.slice(1));
-    expect(fragment.get('tab')).toBe('42');
-    expect(fragment.get('room')).toBe('ABCDE');
-    expect(fragment.get('relay')).toBe('wss://new.example');
+  it('never opens a separate settings tab for old content scripts or invitations', async () => {
+    expect(await request({kind:'open-settings',room:'ABCDE',serverUrl:'wss://new.example/'})).toEqual({ok:false,error:'SETTINGS_IN_WIDGET'});
+    expect(harness.created).not.toHaveBeenCalled();
     expect(harness.saved).not.toHaveBeenCalled();
     expect(Socket.urls).toEqual([]);
   });
+
   it('rejects direct content-script requests to connect to an unapproved relay', async () => {
     expect(await request({ kind: 'connect', room: 'ABCDE', serverUrl: 'wss://new.example' })).toEqual({ ok: false, error: 'RELAY_NOT_APPROVED' });
     expect(harness.saved).not.toHaveBeenCalled();

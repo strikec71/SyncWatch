@@ -1,13 +1,13 @@
-Tonton video bersama: sinkronisasi pemutaran untuk hingga 10 orang.
+Tonton video bersama teman: pemutaran tersinkron dan obrolan hingga 10 orang. Tanpa akun SyncWatch.
 
 Sinkronkan pemutaran, jeda, pencarian posisi, dan kecepatan video. Mode solo memungkinkan Anda menonton sendiri lalu kembali sinkron tanpa meninggalkan ruang atau chat.
 
-Dalam mode biasa, kontrol ruang, peserta, dan chat berada dalam satu panel. Dalam layar penuh, panel ditempatkan di tepi video. Pesan masuk juga dapat tampil sebagai teks yang memudar di atas area subtitel.
+Panel muncul saat pemutar video terdeteksi. Pindahkan atau kecilkan jendela dan ubah setelan di dalamnya. Dalam layar penuh, atur posisi tiga panel semitransparan sesuai kebutuhan. Video tersembunyi dan pratinjau katalog tidak membuka panel.
 
 Cara memulai
 1. Pasang ekstensi di browser setiap peserta dan buka video yang sama yang dapat diakses semua peserta.
 2. Buat ruang, lalu kirim undangan. Membuat ruang akan langsung menghubungkan Anda.
-3. Buka undangan di browser kedua dan setujui server relai di Setelan. Server bawaan sudah tersedia; tidak perlu akun SyncWatch atau menyiapkan server sendiri.
+3. Buka undangan di browser kedua, periksa ruang dan server di panel, simpan setelan, lalu bergabung ke ruang. Server bawaan sudah tersedia; tidak perlu akun SyncWatch atau menyiapkan server sendiri.
 
 Berfungsi dengan pemutar video HTML yang kompatibel. Setiap peserta memerlukan akses sendiri ke video, termasuk langganan jika diwajibkan. SyncWatch tidak menyediakan video, melewati pembatasan akses, atau menjamin dukungan untuk semua situs. Jika putar otomatis diblokir, tekan Putar.
 

@@ -1,6 +1,6 @@
-SyncWatch
+SyncWatch — Assista a vídeos com amigos
 
-Assistam a vídeos juntos: reprodução sincronizada para até 10 pessoas.
+Assista a vídeos com amigos: reprodução sincronizada e chat para até 10 pessoas. Sem conta SyncWatch.
 
 O SyncWatch sincroniza a reprodução de vídeos e oferece um chat da sala. Ele não transmite o vídeo nem o áudio a que você assiste.
 

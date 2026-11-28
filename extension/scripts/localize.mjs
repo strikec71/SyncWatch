@@ -19,16 +19,17 @@ for (const filename of (await readdir(source)).filter(file => file.endsWith('.js
     const value = dictionary[key];
     if (typeof value !== 'string' || !value.trim() || placeholders(value) !== placeholders(en[key])) throw new Error(`${code}.${key}: empty text or invalid placeholders`);
   }
+  if (Array.from(dictionary.extensionName).length > 75) throw new Error(`${code}: extension name exceeds 75 characters`);
   if (Array.from(dictionary.extensionDescription).length > 132) throw new Error(`${code}: extension description exceeds 132 characters`);
   const folder = join(root, '_locales', localeFolder(code));
   await mkdir(folder, { recursive: true });
   await writeFile(join(folder, 'messages.json'), JSON.stringify({
-    extensionName: { message: 'SyncWatch' },
+    extensionName: { message: dictionary.extensionName },
     extensionDescription: { message: dictionary.extensionDescription },
     actionTitle: { message: dictionary.actionTitle },
   }, null, 2) + '\n');
   const sections = [
-    'SyncWatch', '', dictionary.extensionDescription, '',
+    dictionary.extensionName, '', dictionary.extensionDescription, '',
     dictionary.privacyIntro, '',
     `${dictionary.create} · ${dictionary.connect} · ${dictionary.invite}`,
     `${dictionary.chat} · ${dictionary.syncMode} · ${dictionary.participants}`, '',

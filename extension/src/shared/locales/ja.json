@@ -87,7 +87,7 @@
   "notifications": "通知",
   "privateChat": "SyncWatchのプライベートチャット",
   "privateMessages": "SyncWatchのメッセージ",
-  "extensionDescription": "みんなで動画を視聴：最大10人で再生を同期できます。",
+  "extensionDescription": "友達と動画を一緒に視聴。最大10人で再生を同期し、チャットできます。SyncWatchアカウントは不要です。",
   "actionTitle": "SyncWatch — パネルを表示／非表示",
   "interrupted": "接続が中断されました。再接続中…",
   "ownAd": "あなたの広告を再生中です。ルームの参加者は待機しています。",
@@ -135,5 +135,7 @@
   "privacyAnalytics": "SyncWatchにはアカウントシステム、広告、アクセス解析、追跡スクリプトはありません。あなたのデータを販売することもありません。ルームの全員と共有してもよい表示名とチャット内容を選んでください。",
   "privacyContactHeading": "変更とお問い合わせ",
   "privacyContact": "データの取り扱いが変わった場合、このページと施行日を更新します。プライバシーに関するお問い合わせ：",
-  "participant": "参加者"
+  "participant": "参加者",
+  "videoNotFound": "動画プレーヤーが見つかりません。動画のあるページを開くと、SyncWatchウィジェットが表示されます。",
+  "extensionName": "SyncWatch — みんなで動画を視聴"
 }

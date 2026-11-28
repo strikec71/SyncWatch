@@ -1,0 +1,116 @@
+{
+  "en": {
+    "name": "SyncWatch — Watch Videos Together",
+    "summary": "Watch videos together with friends. Sync playback and chat in rooms for up to 10 people. No SyncWatch account required.",
+    "hash": "250def6f",
+    "characters": 2166
+  },
+  "ru": {
+    "name": "SyncWatch — совместный просмотр видео",
+    "summary": "Смотрите видео вместе с друзьями: синхронизация и чат для группы до 10 человек. Без аккаунта SyncWatch.",
+    "hash": "1c9b5538",
+    "characters": 2278
+  },
+  "es": {
+    "name": "SyncWatch — Ver videos juntos",
+    "summary": "Ve videos con amigos: reproducción sincronizada y chat para hasta 10 personas. Sin cuenta de SyncWatch.",
+    "hash": "478209fc",
+    "characters": 2449
+  },
+  "pt-BR": {
+    "name": "SyncWatch — Assista a vídeos com amigos",
+    "summary": "Assista a vídeos com amigos: reprodução sincronizada e chat para até 10 pessoas. Sem conta SyncWatch.",
+    "hash": "4bbd98f4",
+    "characters": 2411
+  },
+  "de": {
+    "name": "SyncWatch — Gemeinsam Videos ansehen",
+    "summary": "Videos mit Freunden ansehen: synchronisierte Wiedergabe und Chat für bis zu 10 Personen. Ohne SyncWatch-Konto.",
+    "hash": "a12ee37d",
+    "characters": 2491
+  },
+  "fr": {
+    "name": "SyncWatch — Regardez des vidéos ensemble",
+    "summary": "Regardez des vidéos entre amis : lecture synchronisée et chat pour 10 personnes maximum. Sans compte SyncWatch.",
+    "hash": "94480a7e",
+    "characters": 2596
+  },
+  "ja": {
+    "name": "SyncWatch — みんなで動画を視聴",
+    "summary": "友達と動画を一緒に視聴。最大10人で再生を同期し、チャットできます。SyncWatchアカウントは不要です。",
+    "hash": "7a9284ac",
+    "characters": 1165
+  },
+  "ko": {
+    "name": "SyncWatch — 함께 동영상 보기",
+    "summary": "친구와 동영상을 함께 보세요. 최대 10명까지 재생 동기화와 채팅을 지원합니다. SyncWatch 계정은 필요 없습니다.",
+    "hash": "7baf62a3",
+    "characters": 1245
+  },
+  "tr": {
+    "name": "SyncWatch — Birlikte video izleyin",
+    "summary": "Arkadaşlarınızla video izleyin: 10 kişiye kadar senkronize oynatma ve sohbet. SyncWatch hesabı gerekmez.",
+    "hash": "7e0f05a9",
+    "characters": 2206
+  },
+  "pl": {
+    "name": "SyncWatch — Oglądajcie filmy razem",
+    "summary": "Oglądaj filmy ze znajomymi: synchronizacja i czat dla maksymalnie 10 osób. Bez konta SyncWatch.",
+    "hash": "9aff74eb",
+    "characters": 2271
+  },
+  "uk": {
+    "name": "SyncWatch — спільний перегляд відео",
+    "summary": "Дивіться відео з друзями: синхронізація та чат для групи до 10 осіб. Без облікового запису SyncWatch.",
+    "hash": "14b1a67a",
+    "characters": 2330
+  },
+  "it": {
+    "name": "SyncWatch — Guardate video insieme",
+    "summary": "Guarda video con gli amici: riproduzione sincronizzata e chat per un massimo di 10 persone. Senza account SyncWatch.",
+    "hash": "9a7221c8",
+    "characters": 2495
+  },
+  "id": {
+    "name": "SyncWatch — Tonton video bersama",
+    "summary": "Tonton video bersama teman: pemutaran tersinkron dan obrolan hingga 10 orang. Tanpa akun SyncWatch.",
+    "hash": "8748c991",
+    "characters": 2192
+  },
+  "vi": {
+    "name": "SyncWatch — Cùng xem video",
+    "summary": "Xem video cùng bạn bè: đồng bộ phát và trò chuyện cho tối đa 10 người. Không cần tài khoản SyncWatch.",
+    "hash": "8be5099c",
+    "characters": 2203
+  },
+  "th": {
+    "name": "SyncWatch — ดูวิดีโอด้วยกัน",
+    "summary": "ดูวิดีโอกับเพื่อน: ซิงค์การเล่นและแชตได้สูงสุด 10 คน ไม่ต้องมีบัญชี SyncWatch",
+    "hash": "6b1093db",
+    "characters": 1896
+  },
+  "hi": {
+    "name": "SyncWatch — साथ मिलकर वीडियो देखें",
+    "summary": "दोस्तों के साथ वीडियो देखें: अधिकतम 10 लोगों के लिए सिंक प्लेबैक और चैट। SyncWatch खाते की ज़रूरत नहीं।",
+    "hash": "a286df46",
+    "characters": 2064
+  },
+  "ar": {
+    "name": "SyncWatch — شاهدوا الفيديو معًا",
+    "summary": "شاهد الفيديو مع أصدقائك: تشغيل متزامن ودردشة لما يصل إلى 10 أشخاص. لا حاجة إلى حساب SyncWatch.",
+    "hash": "a85e08de",
+    "characters": 1922
+  },
+  "zh-CN": {
+    "name": "SyncWatch — 一起看视频",
+    "summary": "与朋友一起看视频：支持最多 10 人同步播放和聊天。无需 SyncWatch 账号。",
+    "hash": "f6869511",
+    "characters": 875
+  },
+  "zh-TW": {
+    "name": "SyncWatch — 一起看影片",
+    "summary": "與朋友一起看影片：支援最多 10 人同步播放和聊天。不需要 SyncWatch 帳號。",
+    "hash": "f4c49bf2",
+    "characters": 886
+  }
+}

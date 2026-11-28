@@ -23,10 +23,10 @@ window.addEventListener('message',event=>{
       const result=response as {ok?:boolean;role?:'chat'|'captions';status?:StatusSnapshot}|undefined;
       if(!result?.ok||registered)return;
       registered=true;token=candidate;port=candidatePort;
-      port.onmessage=message=>{if(message.data?.kind==='focus')chat?.openInput();if(message.data?.kind==='mode')chat?.setFullscreen(message.data.fullscreen===true);};
+      port.onmessage=message=>{if(message.data?.kind==='focus')chat?.openInput();if(message.data?.kind==='mode'){chat?.setFullscreen(message.data.fullscreen===true);const log=shadow.getElementById('chatlog');if(log&&Number.isFinite(message.data.maxLogHeight)){log.style.minHeight=message.data.fullscreen?'0px':'48px';log.style.maxHeight=`${Math.max(0,Math.min(146,message.data.maxLogHeight))}px`;}};};
       port.start();setLanguage((await loadSettings()).language);localizeDocument();
       shadow.innerHTML=`<style>${HUD_STYLES}${CHAT_STYLES}${CAPTION_STYLES}
-      :host{display:block}#hud{position:relative;inset:auto}#chat-window{padding:0;border:0;background:transparent}#chatlog{max-height:146px}#chat-form{margin-top:8px}#captions{position:relative;left:auto;bottom:auto;transform:none;width:100%;height:300px;justify-content:flex-end}.chat-caption{font-size:clamp(20px,3.6vw,34px)}.frame-hint{font-size:11px;color:#d6d9de;min-height:0}#frame-notice:empty{display:none}
+      :host{display:block}#hud{position:relative;inset:auto}#chat-window{padding:0;border:0;background:transparent;pointer-events:auto}#chatlog{max-height:146px}#chat-form{margin-top:8px}#hud[data-fullscreen=false] #captions{position:relative;left:0;bottom:auto;transform:none;width:100%;height:300px;justify-content:flex-end}.chat-caption{font-size:clamp(20px,3.6vw,34px)}.frame-hint{font-size:11px;color:#d6d9de;min-height:0}#frame-notice:empty{display:none}
       </style><div id="hud" data-fullscreen="false">${result.role==='chat'?`<section id="chat-window"><div id="chatlog"></div><form id="chat-form"><input id="chatinput" type="text" maxlength="200"><button id="chat-send" class="icon-button" type="submit">${icon('send')}</button></form><p id="frame-notice" class="frame-hint" role="status"></p></section>`:'<div id="captions" aria-hidden="true"></div>'}</div>`;
       if(result.role==='chat'){
         chat=new ChatView(shadow,text=>{shadow.getElementById('frame-notice')!.textContent=text;});
