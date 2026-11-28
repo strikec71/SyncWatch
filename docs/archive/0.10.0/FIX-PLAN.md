@@ -1,5 +1,8 @@
 # Verification plan
 
+> Historical 0.10.0 checkpoint. Retired features and old verification results below do not describe the current release. See [current status](../../releases/STATUS.md).
+
+
 Current extension: 0.10.0. Server: 0.4.1. The original 0.8.0 remediation plan is
 preserved in archive/ru/FIX-PLAN-0.8.0.md. This document is the current checklist.
 

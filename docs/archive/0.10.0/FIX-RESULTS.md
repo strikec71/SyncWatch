@@ -1,5 +1,8 @@
 # Verification results and limits
 
+> Historical 0.10.0 checkpoint. Retired features and old verification results below do not describe the current release. See [current status](../../releases/STATUS.md).
+
+
 Current release work: extension 0.10.0, server 0.4.1. The full original 0.8.0
 remediation narrative is preserved in archive/ru/FIX-RESULTS-0.8.0.md. The historical
 0.6.0 audit remains indexed in AUDIT-2026-10-24.md. Current release/deployment/store

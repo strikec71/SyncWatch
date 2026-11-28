@@ -41,12 +41,12 @@ Agent effort allocation: core/relay HIGH, playback synchronization HIGH, chat/co
 
 ## Review artifacts
 
-Final captures are stored in [redesign/after](redesign/after/). Original assessment and captures remain in [REDESIGN_ASSESSMENT.md](REDESIGN_ASSESSMENT.md) and [redesign/current](redesign/current/).
+Final captures are stored in [redesign/after](https://github.com/strikec71/SyncWatch/tree/70768ef127e0f411ac41381936c4e4b91a99068c/docs/redesign/after). Original assessment and captures remain in [REDESIGN_ASSESSMENT.md](archive/0.11.0/REDESIGN_ASSESSMENT.md) and [redesign/current](https://github.com/strikec71/SyncWatch/tree/70768ef127e0f411ac41381936c4e4b91a99068c/docs/redesign/current).
 
 
-- [Normal first use](redesign/after/normal-first-use.png)
-- [Fullscreen composition with incoming messages](redesign/after/fullscreen-hud.png)
-- [Real cross-origin iframe](redesign/after/fullscreen-iframe.png)
-- [Native fullscreen video and settings](redesign/after/fullscreen-native-video.png)
-- [Narrow normal window](redesign/after/normal-390.png)
-- [Invitation page, EN](redesign/after/join-390.png), [RU](redesign/after/join-ru-320.png), [privacy](redesign/after/privacy-390.png)
+- [Normal first use](https://github.com/strikec71/SyncWatch/blob/70768ef127e0f411ac41381936c4e4b91a99068c/docs/redesign/after/normal-first-use.png)
+- [Fullscreen composition with incoming messages](https://github.com/strikec71/SyncWatch/blob/70768ef127e0f411ac41381936c4e4b91a99068c/docs/redesign/after/fullscreen-hud.png)
+- [Real cross-origin iframe](https://github.com/strikec71/SyncWatch/blob/70768ef127e0f411ac41381936c4e4b91a99068c/docs/redesign/after/fullscreen-iframe.png)
+- [Native fullscreen video and settings](https://github.com/strikec71/SyncWatch/blob/70768ef127e0f411ac41381936c4e4b91a99068c/docs/redesign/after/fullscreen-native-video.png)
+- [Narrow normal window](https://github.com/strikec71/SyncWatch/blob/70768ef127e0f411ac41381936c4e4b91a99068c/docs/redesign/after/normal-390.png)
+- [Invitation page, EN](https://github.com/strikec71/SyncWatch/blob/70768ef127e0f411ac41381936c4e4b91a99068c/docs/redesign/after/join-390.png), [RU](https://github.com/strikec71/SyncWatch/blob/70768ef127e0f411ac41381936c4e4b91a99068c/docs/redesign/after/join-ru-320.png), [privacy](https://github.com/strikec71/SyncWatch/blob/70768ef127e0f411ac41381936c4e4b91a99068c/docs/redesign/after/privacy-390.png)

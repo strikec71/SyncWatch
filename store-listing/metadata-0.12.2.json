@@ -1,6 +1,6 @@
 {
   "version": "0.12.2",
-  "status": "prepared-locally-not-submitted",
+  "status": "published-owner-reported",
   "date": "2026-11-28",
   "defaultRelay": "wss://syncwatch-signal.strikec71.workers.dev",
   "packages": [
@@ -22,5 +22,7 @@
     }
   ],
   "automatedTestsRun": false,
-  "workerDeployRequired": false
+  "workerDeployRequired": false,
+  "publicationReportedDate": "2026-11-28",
+  "storeDashboardVerified": false
 }

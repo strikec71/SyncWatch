@@ -1,5 +1,11 @@
 # Changelog
 
+## Repository maintenance — 28 November 2026
+
+- Remove obsolete raw store captures, temporary generators/clipboard preview, old screenshot sets and legacy audit harness artifacts from the current tree; preserve recovery in Git history.
+- Move outdated root audit reports into the documentation archive and update links. Retain current source, tests, security evidence, localized copy and final store assets.
+- Record owner-reported publication of 0.12.2 separately from independently verified dashboard state.
+
 ## 0.12.2 — patch preparation, 28 November 2026
 
 - Recover video availability after repeated reloads and failed early notifications; add top-frame availability recovery and injection into related player frames.

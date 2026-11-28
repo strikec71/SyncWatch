@@ -44,3 +44,7 @@ All final images were measured and inspected at full size and at 640×400 listin
 - No Submit for review or publication action performed. Optional promo uploads and reviewer-instruction replacement remain outside this completed image/privacy update.
 
 The earlier section above describes the first shared English asset kit. It is superseded for per-locale coverage by the 38 newly uploaded localized images described here.
+
+## Repository cleanup — 28 November 2026
+
+Final assets and curated copy are retained. The source captures, intermediate composition/clipboard tools and raw browser preview were removed from this branch's current tree; references above describe their historical locations. They remain recoverable from commit `70768ef127e0f411ac41381936c4e4b91a99068c`. The owner later reported publishing 0.12.2; its dashboard state has not been independently verified.

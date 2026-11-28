@@ -201,12 +201,12 @@ Verified successfully:
 
 Captured baselines:
 
-- [First-use panel on a light page, 390 × 844](redesign/current/first-390.png)
-- [Two-person session and long-name banner, 1440 × 900](redesign/current/watch-1440.png)
-- [Ten-person host panel with sections opened, 390 × 844](redesign/current/dense-390.png)
-- [Quick-message wheel, 320 × 568](redesign/current/wheel-320.png)
-- [Long-name banner and panel collision, 320 × 568](redesign/current/watch-320.png)
-- [Named invitation page, 390 × 844](redesign/current/join-390.png)
+- [First-use panel on a light page, 390 × 844](https://github.com/strikec71/SyncWatch/blob/70768ef127e0f411ac41381936c4e4b91a99068c/docs/redesign/current/first-390.png)
+- [Two-person session and long-name banner, 1440 × 900](https://github.com/strikec71/SyncWatch/blob/70768ef127e0f411ac41381936c4e4b91a99068c/docs/redesign/current/watch-1440.png)
+- [Ten-person host panel with sections opened, 390 × 844](https://github.com/strikec71/SyncWatch/blob/70768ef127e0f411ac41381936c4e4b91a99068c/docs/redesign/current/dense-390.png)
+- [Quick-message wheel, 320 × 568](https://github.com/strikec71/SyncWatch/blob/70768ef127e0f411ac41381936c4e4b91a99068c/docs/redesign/current/wheel-320.png)
+- [Long-name banner and panel collision, 320 × 568](https://github.com/strikec71/SyncWatch/blob/70768ef127e0f411ac41381936c4e4b91a99068c/docs/redesign/current/watch-320.png)
+- [Named invitation page, 390 × 844](https://github.com/strikec71/SyncWatch/blob/70768ef127e0f411ac41381936c4e4b91a99068c/docs/redesign/current/join-390.png)
 
 The screenshot fixtures are layout evidence, not proof of live synchronization. The older committed store screenshot was inspected separately and is not current visual authority.
 

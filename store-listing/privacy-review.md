@@ -4,7 +4,7 @@ Target: uploaded Chrome 0.12.0 draft, extension ID mincjbhfhimdgnjjonocoogphjgkf
 
 ## Changes saved and read back
 
-Updated single purpose and explanations for storage, alarms and host access. Removed obsolete claims about friends, presence, appearance settings and a MAIN-world fullscreen implementation. Exact observed field text is in [source/privacy-dashboard-checked.txt](source/privacy-dashboard-checked.txt).
+Updated single purpose and explanations for storage, alarms and host access. Removed obsolete claims about friends, presence, appearance settings and a MAIN-world fullscreen implementation. Exact observed field text is in [source/privacy-dashboard-checked.txt](https://github.com/strikec71/SyncWatch/blob/70768ef127e0f411ac41381936c4e4b91a99068c/store-listing/source/privacy-dashboard-checked.txt).
 
 Evidence: extension/manifest.json; extension/src/background/index.ts (alarm handlers); connection.ts (WebSocket and reconnect); state.ts (messages); shared/settings.ts; server/src/index.ts; current English public privacy page.
 

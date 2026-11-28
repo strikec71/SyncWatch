@@ -29,4 +29,6 @@
 
 ## Historical evidence
 
-[Original redesign assessment](REDESIGN_ASSESSMENT.md), [pre-hardening security audit](SECURITY_REVIEW.md), prior release notes and audit captures describe dated snapshots. Their retired features and earlier findings must not be read as current product behavior. Current behavior is defined by the source, product scope and latest release-preparation notes.
+[Original redesign assessment](archive/0.11.0/REDESIGN_ASSESSMENT.md), [pre-hardening security audit](SECURITY_REVIEW.md), prior release notes and audit captures describe dated snapshots. Their retired features and earlier findings must not be read as current product behavior. Current behavior is defined by the source, product scope and latest release-preparation notes.
+
+[Historical archive index](archive/README.md) collects retired implementation reports. Raw capture and legacy harness files are retained in Git history rather than the current tree.

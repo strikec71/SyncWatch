@@ -1,8 +1,10 @@
 # Release status — 28 November 2026
 
-## Latest prepared patch: 0.12.2
+## Current version: 0.12.2
 
-Local Chrome/Firefox packages are prepared for the player-detection, invitation auto-join and initial host-page alignment fixes. The official relay is built in. No server deployment is needed for these client fixes. Tests were not run at the owner's request; TypeScript and builds pass. Store upload/submission/publication are not performed in this preparation pass. See [patch notes](0.12.2.md).
+The owner reported publishing 0.12.2 on 28 November 2026. This is an owner-provided status; the store dashboard was not independently rechecked. Source and local Chrome/Firefox packages are 0.12.2. The official relay remains built in; these client fixes require no Worker deployment.
+
+TypeScript, builds and archive integrity were checked. Automated tests were not run for 0.12.2 at the owner's request; the live-site reproduction remains unverified. See [patch notes](0.12.2.md). Firefox AMO signing and installed-Firefox acceptance have not been confirmed.
 
 The records below describe earlier preparation checkpoints.
 

@@ -6,7 +6,7 @@ Watch online videos together with synchronized playback and room chat for up to 
 
 ![SyncWatch 0.12.0 with room controls, participants and chat](store-listing/locales/en/screenshots/01-room.png)
 
-*Earlier 0.12.0 interface with illustrative room data. The source and development packages are version 0.12.2; the local release archives are prepared for upload. Store submission/publication is a separate step. Firefox requires signing for permanent distribution.*
+*Earlier 0.12.0 interface with illustrative room data. Current source version: 0.12.2. See [release status](docs/releases/STATUS.md) for distribution details. Firefox requires signing for permanent distribution.*
 
 ## Start watching
 

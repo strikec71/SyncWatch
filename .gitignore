@@ -12,3 +12,7 @@ extension/dist.zip
 /release/
 
 /docs/audit/design/
+
+# Local historical material and regenerated store working assets
+.local-archive/
+store-listing/source/
