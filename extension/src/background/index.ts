@@ -1,3 +1,5 @@
+import { emptyHealth } from '../shared/playback-health';
+import { updatePlayerHealth, diagnosticReport } from './diagnostics';
 // Background service worker — тонкая точка входа ХАБА.
 // Синхрон — принадлежность ВКЛАДКИ: сессия резолвится по `sender.tab.id` (реестр в
 // state.ts), у каждой вкладки свой WS/комната/roster/островок. Логика по модулям:
@@ -30,11 +32,11 @@ import {
   KEEPALIVE_ALARM,
   RECONNECT_ALARM,
 } from './state';
-import { connect, disconnect, cancelReconnect, checkWatchdog, checkIdle, reconnectTick, maybeResume } from './connection';
-import { onPlayerEvent, onBuffering, onBeat, onAd, onVideoReady } from './sync';
-import { onNavReport, onMediaSig, onMediaApplyFailed } from './nav';
+import { connect, disconnect, cancelReconnect, checkWatchdog, checkIdle, reconnectTick, maybeResume, checkCommandReceipts, cancelStoredRecovery, skipStartupRecovery, restoreAcceptedSessions, checkpointAcceptedSession, cancelRecoveryOnNavigation } from './connection';
+import { clearLegacyPlaybackHold, onPlayerEvent, onBuffering, onBeat, onAd, onVideoReady, sendToActiveFrame } from './sync';
+import { onNavReport, onMediaSig, onMediaApplyFailed, onNavigationVideoReady, interruptNavigation } from './nav';
 import { notifyEvent, notifyPopup, statusSnapshot } from './roster';
-import { onVideoPresence, queryVideoAvailable, beginAvailabilityDelivery, forgetTab } from './presence';
+import { activePlayerFrame, onVideoPresence, queryVideoAvailable, beginAvailabilityDelivery, resetTabFrames, forgetTab } from './presence';
 import { onSendChatMessage } from './chat';
 import { normalizeRelayUrl, isSettingsSender } from '../shared/security';
 import { parseRuntimeInput } from '../shared/runtime-validation';
@@ -66,8 +68,15 @@ browser.runtime.onMessage.addListener(
     const tabId = sender.tab?.id;
     const frameId = sender.frameId ?? 0;
     if ((tabId !== undefined && (!Number.isSafeInteger(tabId) || tabId < 0)) || !Number.isSafeInteger(frameId) || frameId < 0) return;
-    if (isPrivateChatPage(sender.url) && msg.kind !== 'private-chat-register' && (tabId === undefined || !privateChatAuthorized(tabId, frameId, msg.kind))) {
+    // Treat query/fragment variants as private pages, but accept commands only from the exact document.
+    if (isPrivateChatPage(sender.url?.split('#', 1)[0]) && msg.kind !== 'private-chat-register' &&
+        (sender.url !== browser.runtime.getURL('chat.html') || tabId === undefined || !privateChatAuthorized(tabId, frameId, msg.kind))) {
       sendResponse({ ok: false, error: 'UNAUTHORIZED' }); return;
+    }
+
+    if(tabId!=null&&['player-event','buffering','beat','ad'].includes(msg.kind)){
+      const s=peekSession(tabId),context=msg as {mediaEpoch?:string;mediaGeneration?:number};
+      if(s?.protocolVersion===2&&(context.mediaEpoch!==s.serverEpoch||context.mediaGeneration!==s.generation))return;
     }
 
     switch (msg.kind) {
@@ -98,6 +107,7 @@ browser.runtime.onMessage.addListener(
         if (!relay) { sendResponse({ ok: false, error: 'SERVER_INVALID' }); return; }
         void (async () => {
           try {
+            skipStartupRecovery(msg.tabId);
             const target = await browser.tabs.get(msg.tabId);
             const session = getSession(msg.tabId);
             const approvalEpoch = ++session.connectEpoch;
@@ -147,9 +157,25 @@ browser.runtime.onMessage.addListener(
           chatEligibilityByTab.delete(tabId);
           void browser.tabs.sendMessage(tabId, { kind: 'hud-fullscreen', fullscreen: false }).catch(() => {});
         }
-        if (tabId != null) { const s = peekSession(tabId); if (s) { disconnect(s); forgetSession(tabId); } }
-        sendResponse({ ok: true });
+        if (tabId == null) { sendResponse({ ok: true }); return; }
+        const s = peekSession(tabId);
+        if (s) { disconnect(s); forgetSession(tabId); }
+        void cancelStoredRecovery(tabId).then(() => sendResponse({ ok: true }));
+        return true;
+      }
+      case 'get-diagnostics':
+        sendResponse(diagnosticReport(tabId!=null?peekSession(tabId):undefined));return;
+      case 'player-health': {
+        if(tabId!=null){const s=peekSession(tabId)??(msg.health.candidates>0?getSession(tabId):undefined);if(s){if(s.protocolVersion!==2||msg.mediaEpoch===s.serverEpoch&&msg.mediaGeneration===s.generation)updatePlayerHealth(s,msg.health,frameId);sendResponse({epoch:s.serverEpoch,generation:s.generation});}}
         return;
+      }
+      case 'kick-peer': {
+        const s=tabId!=null?peekSession(tabId):undefined;
+        sendResponse({ok:!!s&&s.protocolVersion===2&&amHost(s)&&msg.target!==s.myConnId&&sendWire(s,{type:'KICK',target:msg.target})});return;
+      }
+      case 'undo-seek': {
+        const s=tabId!=null?peekSession(tabId):undefined;
+        sendResponse({ok:!!s&&s.protocolVersion===2&&s.undoUntil>Date.now()&&sendWire(s,{type:'UNDO'})});return;
       }
       case 'get-status':
         sendResponse(tabId != null ? (peekSession(tabId) ? statusSnapshot(peekSession(tabId)!) : emptySnapshot()) : emptySnapshot());
@@ -158,31 +184,44 @@ browser.runtime.onMessage.addListener(
         if (tabId != null) { const s = getSession(tabId); maybeResume(s); onPlayerEvent(s, msg, frameId); }
         return;
       case 'video-ready':
-        // Cold-start (Фаза 1): плеер фрейма доиграл метаданные — маркируем активный фрейм
-        // и (не-host, в синхроне) просим направленный снапшот в уже готовый плеер.
-        if (tabId != null) onVideoReady(getSession(tabId), frameId);
+        if (tabId != null) {
+          const s = getSession(tabId);
+          if (s.navTransition) onNavigationVideoReady(s, msg, frameId);
+          else if (msg.navigationId === undefined) {
+            const source = s.navSource;
+            if (source?.frameId === frameId && source.epoch === s.serverEpoch && source.generation === s.generation &&
+                source.documentToken === msg.documentToken && msg.sourceToken &&
+                (s.protocolVersion !== 2 || (msg.mediaEpoch === s.serverEpoch && msg.mediaGeneration === s.generation))) {
+              source.token = msg.sourceToken;
+            }
+            onVideoReady(s, frameId);
+          }
+        }
         return;
       case 'nav-report':
         // Синхрон URL страницы (Фаза 2): только верхний фрейм. peekSession (без создания) —
         // nav-report шлётся на ВСЕХ страницах (all_urls); плодить сессии на каждой вкладке
         // нельзя. Нет сессии → нечего синхронизировать; baseline подхватится ре-репортом.
-        if (tabId != null && frameId === 0) { const s = peekSession(tabId); if (s) { maybeResume(s); onNavReport(s, sender.tab?.url ?? msg.url); } }
+        if (tabId != null && frameId === 0) { const s = peekSession(tabId); if (s) { maybeResume(s); onNavReport(s, msg.url, msg.documentToken); } }
         return;
       case 'media-sig':
         // Синхрон серии/озвучки (Фаза 3): репорт из фрейма ПЛЕЕРА (Kodik-iframe, не обяз.
         // frameId 0). peekSession — сессия уже есть у подключённой вкладки (connect/player-event).
-        if (tabId != null) { const s = peekSession(tabId); if (s) { maybeResume(s); onMediaSig(s, msg.sig); } }
+        if (tabId != null) { const s = peekSession(tabId); if (s) { maybeResume(s); onMediaSig(s, msg.sig, frameId); } }
         return;
       case 'media-apply-failed':
         // Content не смог применить выбор партнёра (нет такой озвучки/серии) — снимаем луп-гард
         // и чиним baseline; НЕ откатываем комнату (расхождение озвучек допустимо by design).
-        if (tabId != null) { const s = peekSession(tabId); if (s) onMediaApplyFailed(s, msg.actualSig); }
+        if (tabId != null) { const s = peekSession(tabId); if (s) onMediaApplyFailed(s, msg.actualSig, msg.navigationId, frameId); }
         return;
       case 'buffering':
         if (tabId != null) onBuffering(getSession(tabId), msg, frameId);
         return;
       case 'beat':
-        if (tabId != null) { const s = getSession(tabId); maybeResume(s); onBeat(s, msg, frameId); }
+        if (tabId != null) {
+          const s = getSession(tabId);
+          if (frameId === activePlayerFrame(s)) { maybeResume(s); onBeat(s, msg, frameId); }
+        }
         return;
       case 'ad':
         if (tabId != null) onAd(getSession(tabId), msg, frameId);
@@ -209,7 +248,19 @@ browser.runtime.onMessage.addListener(
       case 'video-presence':
         // Любой фрейм сообщает, есть ли в нём <video>. Хаб агрегирует по вкладке и
         // пушит доступность в островок (frame 0) — чтобы он не всплывал на страницах без видео.
-        if (tabId != null) onVideoPresence(tabId, frameId, msg.present && (!sender.tab?.url || isPlayerPage(sender.tab.url)));
+        if (tabId != null) {
+          const s = peekSession(tabId);
+          const previousFrame = s && activePlayerFrame(s);
+          const present = msg.present && (!sender.tab?.url || isPlayerPage(sender.tab.url));
+          onVideoPresence(tabId, frameId, present);
+          if (s) {
+            const selected = activePlayerFrame(s);
+            s.frameId = selected;
+            if (previousFrame !== selected || (!present && frameId === selected)) {
+              updatePlayerHealth(s, emptyHealth(), selected);
+            }
+          }
+        }
         return;
       case 'query-video':
         if (tabId != null && frameId === 0) beginAvailabilityDelivery(tabId);
@@ -219,13 +270,24 @@ browser.runtime.onMessage.addListener(
         return;
       case 'send-chat-message': {
         const session = tabId != null ? peekSession(tabId) : undefined;
-        sendResponse(session ? onSendChatMessage(session, msg.text) : { ok: false, error: 'chat-disconnected' });
+        if (!session || session.chatSessionId !== msg.chatSessionId) {
+          sendResponse({ ok: false, error: 'chat-disconnected' });
+          return;
+        }
+        const result = onSendChatMessage(session, msg.text);
+        if (result instanceof Promise) {
+          void result.then(sendResponse, () => sendResponse({ ok: false, error: 'commandUnconfirmed' }));
+          return true;
+        }
+        sendResponse(result);
         return;
       }
-      case 'get-chat-log':
+      case 'get-chat-log': {
         // островок при маунте подтягивает лог чата сессии (переживает ремаунт/перезагрузку).
-        sendResponse({ entries: tabId != null ? (peekSession(tabId)?.chatLog ?? []) : [] });
+        const session = tabId != null ? peekSession(tabId) : undefined;
+        sendResponse({ entries: session?.chatLog ?? [], chatSessionId: session?.chatSessionId ?? '' });
         return;
+      }
 
     }
   },
@@ -238,13 +300,18 @@ browser.tabs.onRemoved.addListener((tabId) => {
   forgetPrivateChatTab(tabId);
   const s = peekSession(tabId);
   if (s) { disconnect(s); forgetSession(tabId); }
+  void cancelStoredRecovery(tabId);
   forgetTab(tabId);
 });
 
 /** Переключить соло/синхрон. Detach: перестаём применять/слать (гейтится в sync.ts),
  *  но остаёмся в комнате. Un-detach: шлём MODE, снапшот прилетит направленным STATE. */
 function setMode(s: Session, msg: SetModeMsg): void {
+  if (msg.detached) clearLegacyPlaybackHold(s);
+  if (msg.detached && s.wait) sendToActiveFrame(s, { kind: 'room-hold', active: false, paused: s.wait.paused });
   s.detached = msg.detached;
+  checkpointAcceptedSession(s);
+  if (s.detached) interruptNavigation(s);
   sendWire(s, { type: 'MODE', detached: msg.detached });
   notifyPopup(s);
 }
@@ -264,6 +331,7 @@ browser.alarms.onAlarm.addListener((alarm) => {
       if (s.connected) { sendWire(s, { type: 'PING', ts: Date.now() }); anyConnected = true; }
       checkWatchdog(s);
       checkIdle(s); // тем же тиком (~30с) — авто-дисконнект простаивающей паузы
+      checkpointAcceptedSession(s);
     }
     if (!anyConnected) void browser.alarms.clear(KEEPALIVE_ALARM); // некого пинговать
     return;
@@ -308,6 +376,22 @@ browser.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
   if (changes.settings) void syncActionBadge();
 });
+void restoreAcceptedSessions();
 void syncActionBadge(); // при инициализации service worker
 void migrateSettings();
 void browser.alarms.clear('syncwatch-presence');
+
+// WebSocket keeps the active worker alive; alarms remain the transport fallback.
+setInterval(()=>{for(const s of allSessions())checkCommandReceipts(s);},1000);
+
+// A reloaded document must not inherit the previous player's ready flag.
+browser.tabs.onUpdated.addListener((tabId, change) => {
+  const s = peekSession(tabId);
+  if (s && change.url) cancelRecoveryOnNavigation(s, change.url);
+  if (change.status !== 'loading') return;
+  resetTabFrames(tabId);
+  if (s) {
+    s.frameId = 0;
+    updatePlayerHealth(s, emptyHealth(), activePlayerFrame(s));
+  }
+});

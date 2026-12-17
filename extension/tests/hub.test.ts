@@ -23,7 +23,7 @@ import {
 import { computeBackoff, reconnectDecision } from '../src/background/connection';
 import { isEcho, canEmit, pickSnapshotFrame, readyResyncDecision, isSyncNavigating, shouldPushNavInSnapshot, onVideoReady } from '../src/background/sync';
 import { diffRoster, aggregateBanner } from '../src/background/roster';
-import { onVideoPresence, forgetTab } from '../src/background/presence';
+import { onVideoPresence, forgetTab, activePlayerFrame } from '../src/background/presence';
 import { createSession } from '../src/background/state';
 import { shouldDeferApply } from '../src/content/player';
 import type { RosterPeer } from '../src/shared/protocol';
@@ -359,12 +359,12 @@ describe('onVideoReady', () => {
     return { s, sent };
   }
 
-  it('не-host в синхроне: шлёт MODE{detached:false} и метит активный фрейм', () => {
+  it('не-host в синхроне: шлёт MODE{detached:false} из выбранного фрейма', () => {
     forgetTab(TAB);
     onVideoPresence(TAB, 7, true); // фрейм 7 держит видео
     const { s, sent } = connectedSession();
     onVideoReady(s, 7);
-    expect(s.frameId).toBe(7);
+    expect(activePlayerFrame(s)).toBe(7);
     expect(sent.map((d) => JSON.parse(d))).toContainEqual({ type: 'MODE', detached: false });
     forgetTab(TAB);
   });

@@ -19,6 +19,9 @@ ${CAPTION_STYLES}
         <button class="icon-button" id="minimize" type="button" data-title="hidePanel" aria-expanded="true">${icon('minus')}</button>
       </header>
       <div class="room-state" id="room-state" data-state="disconnected"><span class="state-light"></span><div><h1 id="status-title" role="status" aria-live="polite"></h1><p id="status-detail"></p></div></div>
+      <p id="player-status" class="player-health" role="status" aria-live="polite"></p>
+      <p id="wait-status" class="player-health" role="timer" hidden></p>
+      <div id="wait-announcement" role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div>
       <label class="room-code-label" for="room" data-i18n="roomCode"></label>
       <input id="room" dir="ltr" type="text" maxlength="20" autocomplete="off" spellcheck="false" data-placeholder="roomCode" />
       <p class="error-line" id="room-error" role="alert" hidden></p>
@@ -30,6 +33,7 @@ ${CAPTION_STYLES}
         <label class="field-label"><span data-i18n="drift"></span><input id="drift" type="number" min="0.1" max="10" step="0.1" /></label>
         <label class="check-label"><input id="auto" type="checkbox" /><span data-i18n="autoConnect"></span></label>
         <button class="btn" id="settings-save" type="submit">${icon('check')}<span data-i18n="save"></span></button>
+        <details class="diagnostic-details"><summary data-i18n="diagnostics"></summary><p id="player-capabilities" class="player-health"></p><button class="btn quiet" id="copy-diagnostics" type="button"><span data-i18n="copyDiagnostics"></span></button></details>
       </form>
     </section>
     <section class="hud-surface hud-transform" id="people-window" aria-label="Participants"><header class="surface-title">${icon('people')}<h2 data-i18n="participants"></h2><span class="count" id="peer-count">0</span></header><div class="participant-list" id="roster"></div></section>

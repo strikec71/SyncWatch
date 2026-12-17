@@ -1,10 +1,12 @@
+import type { PlayerHealth } from './playback-health';
 // Внутренние сообщения между частями расширения (content ⇆ background ⇆ popup).
 // Это НЕ то же самое, что WireMessage из protocol.ts (тот — формат поверх WebSocket).
 
 import type { PlayerAction, RosterPeer } from './protocol';
 
 /** content-скрипт → background: локальное действие пользователя в плеере. */
-export interface PlayerEventMsg {
+export interface PlaybackContext {mediaEpoch?:string;mediaGeneration?:number;}
+export interface PlayerEventMsg extends PlaybackContext {
   kind: 'player-event';
   action: PlayerAction;
   currentTime: number;
@@ -14,10 +16,13 @@ export interface PlayerEventMsg {
 
 /** background → content-скрипт: применить удалённую команду. */
 export interface ApplyMsg {
+  epoch?:string;generation?:number;
+  sourceToken?: string;
   kind: 'apply';
   action: PlayerAction;
   currentTime: number;
   rate?: number;
+  applyRate?: boolean;
   paused: boolean; // намерение паузы партнёра
 }
 
@@ -25,41 +30,42 @@ export interface ApplyMsg {
 export interface GetSnapshotMsg { kind: 'get-snapshot'; }
 /** Ответ на get-snapshot. `ready` — плеер доиграл метаданные (иначе снимок = мусор
  *  {paused:true,currentTime:0}; хаб такой отбраковывает, см. pushSnapshot). */
-export interface PlayerSnapshot { paused: boolean; currentTime: number; rate: number; ready: boolean; }
+export interface PlayerSnapshot { paused: boolean; currentTime: number; rate: number; ready: boolean; sourceToken?: string; documentToken?: string; mediaSig?: string; }
 
 /** content-скрипт → background: <video> доиграл метаданные (loadedmetadata/canplay).
  *  Cold-start (Фаза 1): не-хост просит повторный снапшот, когда плеер наконец готов. */
-export interface VideoReadyMsg { kind: 'video-ready'; }
+export interface VideoReadyMsg extends PlaybackContext { kind: 'video-ready'; sourceToken?: string; documentToken?: string; navigationId?: string; }
 
 /** content-скрипт (верхний фрейм) → background: текущий URL страницы вкладки (Фаза 2).
  *  Хаб решает: установить baseline / подтвердить ожидаемую навигацию / транслировать
  *  партнёрам NAV / выровнять (гейт). Шлётся при загрузке, смене SPA-URL и периодически. */
-export interface NavReportMsg { kind: 'nav-report'; url: string; }
+export interface NavReportMsg { kind: 'nav-report'; url: string; documentToken?: string; }
 
 /** content-скрипт (фрейм плеера) → background: текущий выбор серии/сезона/озвучки (Фаза 3).
  *  `sig` — каноническая подпись (одинакова у всех на одном тайтле), `human` — для ленты. */
 export interface MediaSigMsg { kind: 'media-sig'; sig: string; human: string; }
 
 /** background → content-скрипт активного фрейма: применить выбор серии/озвучки партнёра. */
-export interface MediaApplyMsg { kind: 'media-apply'; sig: string; }
+export interface MediaApplyMsg { kind: 'media-apply'; sig: string; navigationId?: string; epoch?: string; generation?: number; }
+export interface MediaCancelMsg { kind: 'media-cancel'; }
 
 /** content-скрипт (фрейм плеера) → background: применить выбор партнёра НЕ удалось (у нас
  *  нет такой озвучки/серии). `actualSig` — наш реальный выбор сейчас (для починки baseline),
  *  null если плеер не готов. Хаб снимает луп-гард и не откатывает комнату (расхождение by design). */
-export interface MediaApplyFailedMsg { kind: 'media-apply-failed'; actualSig: string | null; }
+export interface MediaApplyFailedMsg { kind: 'media-apply-failed'; actualSig: string | null; navigationId?: string; }
 
 /** content-скрипт → background: показать тост в оверлее (напр. «партнёр на паузе»). */
 export interface NoticeMsg { kind: 'notice'; text: string; }
 
 /** content-скрипт → background: начало/конец буферизации (Фаза 2). */
-export interface BufferingMsg {
+export interface BufferingMsg extends PlaybackContext {
   kind: 'buffering';
   buffering: boolean;
   currentTime: number;
 }
 
 /** content-скрипт → background: периодическое биение позиции (Фаза 2). */
-export interface BeatMsg {
+export interface BeatMsg extends PlaybackContext {
   kind: 'beat';
   currentTime: number;
   playing: boolean;
@@ -74,13 +80,14 @@ export interface BufferControlMsg {
 /** background → content-скрипт (Slave): подтянуть позицию к Master при дрейфе (Фаза 2). */
 export interface SyncTimeMsg {
   kind: 'sync-time';
+  sourceToken?: string;
   currentTime: number;
   ts: number;
   driftThreshold: number;
 }
 
 /** content-скрипт → background: у нас началась/закончилась реклама (Фаза 3). */
-export interface AdMsg {
+export interface AdMsg extends PlaybackContext {
   kind: 'ad';
   ad: boolean;
 }
@@ -145,10 +152,11 @@ export interface QueryVideoMsg { kind: 'query-video'; }
 
 /** background → оверлей: снимок состояния (roster-based, Фаза A).
  *  `peerPresent`/`peerName` сохранены для обратной совместимости с оверлеем
- *  (миграция на `peers` — Фаза B); `peerPresent = peers.length > 1`. */
+ *  (миграция на `peers` — Фаза B); `peerPresent` учитывает только подключённых. */
 export interface StatusMsg {
   kind: 'status';
   connected: boolean;
+  chatSessionId?: string;
   connectionState: ConnectionState;
   serverUrl?: string;
   error?: string;
@@ -162,6 +170,10 @@ export interface StatusMsg {
   detached: boolean;
   /** Наш connId (== session.myConnId, -1 вне комнаты) — оверлей метит строку «вы». */
   self: number;
+  protocolVersion?: number;
+  playerHealth?: PlayerHealth;
+  undoUntil?: number;
+  wait?: {reason:string;deadline:number;count:number};
 }
 
 /** Plain-text messages are rendered exclusively with textContent. */
@@ -170,9 +182,10 @@ export interface ChatEntry {
   name: string;
   self: boolean;
   ts: number;
+  legacyUnconfirmed?: true;
 }
-export interface SendChatMsg { kind: 'send-chat-message'; text: string; }
-export interface ChatPushMsg { kind: 'chat'; entry: ChatEntry; }
+export interface SendChatMsg { kind: 'send-chat-message'; text: string; chatSessionId: string; }
+export interface ChatPushMsg { kind: 'chat'; entry: ChatEntry; chatSessionId?: string; }
 export interface GetChatLogMsg { kind: 'get-chat-log'; }
 export type ConnectionState = 'disconnected' | 'connecting' | 'connected' | 'reconnecting' | 'error';
 
@@ -185,7 +198,14 @@ export interface PrivateChatTokenMsg { kind: 'private-chat-token'; role: 'chat' 
 export interface PrivateChatRegisterMsg { kind: 'private-chat-register'; token: string; }
 export interface PrivateChatReleaseMsg { kind: 'private-chat-release'; token: string; }
 
+export interface PlayerHealthMsg extends PlaybackContext {kind:'player-health';health:PlayerHealth;}
+export interface RoomHoldMsg {kind:'room-hold';active:boolean;paused:boolean;sourceToken?:string;}
+export interface DiagnosticsMsg {kind:'get-diagnostics';}
+export interface KickPeerMsg {kind:'kick-peer';target:number;}
+export interface UndoSeekMsg {kind:'undo-seek';}
+export interface MediaContextMsg {kind:'media-context';epoch:string;generation:number;}
 export type RuntimeMessage =
+  | PlayerHealthMsg | RoomHoldMsg | DiagnosticsMsg | KickPeerMsg | UndoSeekMsg | MediaContextMsg
   | ChatInputRequestMsg
   | HudFullscreenMsg
   | QueryChatAvailabilityMsg
@@ -198,7 +218,7 @@ export type RuntimeMessage =
   | VideoReadyMsg
   | NavReportMsg
   | MediaSigMsg
-  | MediaApplyMsg
+  | MediaApplyMsg | MediaCancelMsg
   | MediaApplyFailedMsg
   | BufferingMsg
   | BeatMsg
@@ -230,6 +250,7 @@ export type RuntimeMessage =
 /** Снимок состояния хаба для оверлея/теста. Roster-based (Фаза A + `self` Фаза B). */
 export interface StatusSnapshot {
   connected: boolean;
+  chatSessionId?: string;
   connectionState: ConnectionState;
   serverUrl?: string;
   error?: string;
@@ -243,4 +264,8 @@ export interface StatusSnapshot {
   detached: boolean;
   /** Наш connId (== session.myConnId, -1 вне комнаты) — оверлей метит строку «вы». */
   self: number;
+  protocolVersion?: number;
+  playerHealth?: PlayerHealth;
+  undoUntil?: number;
+  wait?: {reason:string;deadline:number;count:number};
 }

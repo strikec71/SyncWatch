@@ -1,9 +1,9 @@
-# Prepared CI workflow updates
+# GitHub workflows
 
-These templates adapt verification and draft-release preparation to the 0.12.0 package commands. They are saved for review and are not the active workflows.
+The workflows in [`.github/workflows/`](../../.github/workflows/) are the source of truth. The YAML files in this directory mirror them for reference.
 
-The current GitHub OAuth authorization lacks the `workflow` scope; GitHub rejected a push that changed `.github/workflows/`. Existing active workflows were therefore preserved byte-for-byte from the published main branch. They still refer to the preceding release tooling and need a separate authorized update before being relied upon for 0.12.0. No token scope was expanded.
+`Verify SyncWatch` runs on pull requests and pushes to `main`. It checks TypeScript and runs the unit suites for the extension and server, builds the Chrome and Firefox ZIPs, and saves them as the `extension-packages` artifact.
 
-A maintainer with workflow-edit authorization can review these templates and apply them to `.github/workflows/`. The verification template covers both packages and the local Chrome HUD harness. The release template prepares a draft GitHub release only; it does not deploy or submit/publish a store release.
+`Prepare SyncWatch release` runs on version tag pushes. To run it manually, select the matching `v<version>` tag. The tag must match `extension/package.json`, and the checkout must include `docs/releases/<version>.md`. The workflow uses the ZIPs from verification, computes their SHA-256 hashes, and attaches them and `SHA256SUMS` to a draft GitHub release. Drafts created for beta versions are marked as prereleases. The Firefox ZIP is unsigned.
 
-This save/push uses `[skip ci]` at the owner's request. No additional tests or workflow run is claimed.
+Worker deployment, Firefox signing, store submission, and GitHub release publication are manual steps. See the [publishing instructions](../PUBLISHING.md).

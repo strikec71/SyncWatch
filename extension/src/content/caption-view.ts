@@ -45,7 +45,7 @@ export class CaptionView {
     caption.remove();
   }
 
-  destroy(): void {
+  clear(): void {
     for (const caption of this.timers.keys()) this.remove(caption);
   }
 }

@@ -1,6 +1,7 @@
 /** URL policy shared by the background and extension-owned settings UI. */
 const EXACT_LOOPBACK_AUTHORITY = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i;
 const VIDEO_QUERY_KEYS = new Set(['v', 'id', 'video', 'episode', 'season', 'ep', 's', 'e']);
+const BRIGHTCOVE_IFRAME_PATH = /^\/[0-9]{1,20}\/[A-Za-z0-9-]{1,80}_[A-Za-z0-9-]{1,80}\/index\.html$/;
 const PRIVATE_PATH = /\/(?:login|logout|auth|oauth2?|callback|reset|reset-password|password|account|settings|billing|checkout|admin|invite|share)(?:\/|$)/i;
 
 /** Literal IP addresses and local DNS names are never remote navigation destinations. */
@@ -45,6 +46,11 @@ export function normalizeNavigationUrl(raw: unknown): string | null {
   const safe = new URLSearchParams();
   for (const [key, value] of url.searchParams) {
     if (VIDEO_QUERY_KEYS.has(key) && /^[A-Za-z0-9_-]{1,80}$/.test(value) && !safe.has(key)) safe.set(key, value);
+  }
+  // Brightcove's standard iframe URL identifies the video by its numeric catalog ID.
+  if (url.origin === 'https://players.brightcove.net' && BRIGHTCOVE_IFRAME_PATH.test(url.pathname)) {
+    const videoIds = url.searchParams.getAll('videoId');
+    if (videoIds.length === 1 && /^[0-9]{1,20}$/.test(videoIds[0])) safe.set('videoId', videoIds[0]);
   }
   safe.sort();
   url.search = safe.toString();

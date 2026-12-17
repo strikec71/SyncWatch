@@ -15,7 +15,7 @@ vi.mock('../src/shared/browser', () => ({ default: {
   tabs: {
     create: harness.created,
     get: async (id: number) => ({ id, url: 'https://video.example/watch?v=1&token=secret' }),
-    sendMessage: async () => {}, onRemoved: { addListener() {} },
+    sendMessage: async () => {}, onUpdated: { addListener() {} }, onRemoved: { addListener() {} },
   },
   alarms: { create() {}, clear: async () => true, onAlarm: { addListener() {} } },
   action: { onClicked: { addListener() {} }, setBadgeText: async () => {}, setTitle: async () => {} },

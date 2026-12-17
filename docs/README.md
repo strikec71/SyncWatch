@@ -11,6 +11,7 @@
 
 - [Contributing and verification](../CONTRIBUTING.md)
 - [Architecture and trust boundaries](ARCHITECTURE.md)
+- [Unreleased room reliability and diagnostics](ROOM_RELIABILITY.md)
 - [Product scope](../PRODUCT.md)
 - [Design system](../DESIGN.md)
 - [Localization](LOCALIZATION.md)
@@ -26,6 +27,12 @@
 - [Build, sign and publish](PUBLISHING.md)
 - [Chrome Web Store assets and upload status](../store-listing/README.md)
 - [Store privacy review](../store-listing/privacy-review.md)
+
+## Research
+
+- [GitHub analogue review and proposed improvements — 2026-11-29](research/2026-11-29-github-analogues.md)
+
+- [Practical swarm research: local experiments and evidence limits](research/swarm-2026-11-29/README.md)
 
 ## Historical evidence
 

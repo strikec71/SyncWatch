@@ -4,7 +4,7 @@ Source changes, a prepared package, server deployment, store submission and publ
 
 ## Versions and destinations
 
-- Extension manifests and `extension/package.json`: 0.12.2, matching across Chrome and Firefox.
+- Current local release: 0.12.3 in npm and both browser manifests. The latest owner-reported public release is 0.12.2. See [0.12.3 release notes](releases/0.12.3.md).
 - Existing Chrome item: [`mincjbhfhimdgnjjonocoogphjgkfffm`](https://chromewebstore.google.com/detail/mincjbhfhimdgnjjonocoogphjgkfffm). Upload updates to this item; do not create another listing.
 - Firefox add-on ID: `syncwatch@local`. Its update URL points to the official Worker's `/updates.json`.
 - Official relay: `wss://syncwatch-signal.strikec71.workers.dev`. It is included in all current builds through `DEFAULT_RELAY_URL`; saved custom addresses are preserved.
@@ -79,4 +79,4 @@ Before announcing a release, verify two installed clients, rapid pause/resume, s
 
 ## GitHub automation
 
-Existing active workflows still belong to the preceding release tooling. Updated verification and draft-release templates are saved in [ci/](ci/README.md), but applying them requires workflow-edit authorization. Do not rely on the legacy release workflow for 0.12.2 until reviewed and updated. The prepared release template creates a draft with ZIPs and checksums; it does not deploy production or submit/publish store releases. The unsigned Firefox ZIP is an AMO input, not a signed XPI.
+The release workflow prepares a draft GitHub release with the verified Chrome and Firefox ZIPs and their checksums. Use the matching version tag and include its release notes. Worker deployment, signing the Firefox package, store submission, and GitHub release publication are manual. See [GitHub workflows](ci/README.md).

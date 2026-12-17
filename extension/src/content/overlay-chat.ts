@@ -1,4 +1,5 @@
 import type { ChatEntry, StatusSnapshot } from '../shared/messages';
+import { isChatShortcut } from './chat-shortcut';
 import { wakeSurface } from './hud-layer';
 import { promoteNativeFullscreen } from './native-fullscreen';
 import { PrivateChatFrame } from './private-chat-frame';
@@ -20,8 +21,7 @@ export class OverlayChat {
       else {this.focusEpoch++;delete this.surface.dataset.composing;if(shadow.activeElement===this.frame.frame){this.frame.frame.blur();this.previous?.focus({preventScroll:true});}this.previous=null;}
     });
     window.addEventListener('keydown',event=>{
-      if(!event.isTrusted || !this.connected || !this.fullscreen || event.key!=='Enter' || event.repeat || event.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey)return;
-      if(event.composedPath().some(node=>node instanceof HTMLElement&&(node.isContentEditable||/^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(node.tagName))))return;
+      if(!this.connected || !this.fullscreen || !isChatShortcut(event,this.shadow))return;
       event.preventDefault();event.stopImmediatePropagation();this.openInput();
     },{capture:true,signal:this.controller.signal});
   }

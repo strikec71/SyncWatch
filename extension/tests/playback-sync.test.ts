@@ -65,7 +65,8 @@ function events(): PlayerEventMsg[] {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal('window', globalThis);
-  vi.stubGlobal('document', new EventTarget());
+  vi.stubGlobal('location', { hostname: 'video.example' });
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { querySelector: () => null }));
   vi.spyOn(browser.runtime, 'sendMessage').mockResolvedValue(undefined);
   vi.spyOn(browser.tabs, 'sendMessage').mockResolvedValue(undefined);
 });

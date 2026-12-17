@@ -52,11 +52,14 @@ export class HudLayer {
       if (event.target !== this.host && (event as ToggleEvent).newState === 'open' && !this.shadow.activeElement) this.restack();
     }, { capture: true, signal });
     window.addEventListener('pointermove', (event) => {
+      // Hover can reveal a panel. Touch taps and gestures belong to the player.
+      if (event.pointerType === 'touch' || event.buttons !== 0) return;
       for (const element of this.shadow.querySelectorAll<HTMLElement>('.hud-surface[data-sleeping="true"]')) {
         const r = element.getBoundingClientRect();
+        if (!r.width || !r.height) continue;
         if (event.clientX >= r.left - 12 && event.clientX <= r.right + 12 && event.clientY >= r.top - 12 && event.clientY <= r.bottom + 12) wakeSurface(element);
       }
-    }, { passive: true, signal });
+    }, { capture: true, passive: true, signal });
     this.syncMode();
   }
   private syncMode = (): void => {

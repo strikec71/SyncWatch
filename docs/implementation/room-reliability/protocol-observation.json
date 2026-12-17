@@ -1,0 +1,56 @@
+[
+  {
+    "scenario": "first-start",
+    "wait": [
+      {
+        "active": true,
+        "count": 1,
+        "paused": false
+      }
+    ]
+  },
+  {
+    "scenario": "ready-release",
+    "lastWait": false
+  },
+  {
+    "scenario": "duplicate",
+    "before": 3,
+    "after": 3,
+    "acks": [
+      "applied",
+      "applied"
+    ]
+  },
+  {
+    "scenario": "undo",
+    "position": 10.305
+  },
+  {
+    "scenario": "old-generation",
+    "ack": "STALE_MEDIA"
+  },
+  {
+    "scenario": "host-grace",
+    "host": [
+      {
+        "id": 1,
+        "reconnecting": true
+      }
+    ]
+  },
+  {
+    "scenario": "resume",
+    "resumed": true,
+    "old": 1,
+    "new": 1
+  },
+  {
+    "scenario": "unauthorized-kick",
+    "ack": "NOT_PERMITTED"
+  },
+  {
+    "scenario": "host-kick",
+    "closeCode": 4003
+  }
+]

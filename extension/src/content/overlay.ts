@@ -5,6 +5,7 @@ import browser from '../shared/browser';
 import { loadSettings, saveSettings, ensureDeviceName } from '../shared/settings';
 import type { Settings } from '../shared/settings';
 import type { StatusSnapshot, RuntimeMessage, BannerMsg } from '../shared/messages';
+import { countLivePeers } from '../shared/protocol';
 import { generateRoomCode, isValidRoomCode, normalizeRoomCode } from '../shared/room-code';
 import { t, setLanguage, getLanguage, translateNotice, normalizeLanguage, languageDirection, isolateText } from '../shared/i18n';
 import { TEMPLATE } from './overlay-template';
@@ -17,11 +18,17 @@ import { ChatBubbles } from './chat-bubbles';
 import { icon } from './hud-icons';
 import { decideRowControls } from './overlay-roster';
 
-const ERROR_KEYS: Record<string, string> = { ROOM_INVALID: 'codeInvalid', SERVER_REQUIRED: 'serverRequired', SERVER_INVALID: 'serverInvalid', CONNECT_FAILED: 'error', CONNECTION_LOST: 'connectionLost', ROOM_FULL: 'roomFull', RELAY_NOT_APPROVED:'relayNotApproved', INVALID_MESSAGE:'error', CONNECT_CANCELLED: 'disconnected' };
+const ERROR_KEYS: Record<string, string> = { ROOM_INVALID: 'codeInvalid', SERVER_REQUIRED: 'serverRequired', SERVER_INVALID: 'serverInvalid', CONNECT_FAILED: 'error', CONNECTION_LOST: 'connectionLost', ROOM_FULL: 'roomFull', RELAY_NOT_APPROVED:'relayNotApproved', INVALID_MESSAGE:'error', REMOVED_BY_HOST:'removedByHost', CONNECT_CANCELLED: 'disconnected' };
 
 /** Owns one HUD tree. The same elements compose a window or detach into the fullscreen HUD. */
 export class Overlay {
   constructor(private options: {fullscreen?:boolean;pageUrl?:string} = {}) {}
+  private videoAvailable = true;
+  setVideoAvailable(available: boolean): void {
+    if (this.videoAvailable === available) return;
+    this.videoAvailable = available;
+    this.renderPlayerHealth();
+  }
   private suspended = false;
   setSuspended(suspended: boolean): void {
     this.suspended = suspended;
@@ -95,6 +102,9 @@ export class Overlay {
     this.captions = new ChatBubbles(this.shadow);
     this.controller = new AbortController();
     const signal = this.controller.signal;
+    this.$('copy-diagnostics').addEventListener('click',()=>{
+      void browser.runtime.sendMessage({kind:'get-diagnostics'}).then(report=>navigator.clipboard.writeText(JSON.stringify(report,null,2))).then(()=>this.toasts?.show(t('diagnosticsCopied'))).catch(()=>this.toasts?.show(t('copyFailed'),true));
+    },{signal});
     this.$('create').addEventListener('click', () => {
       this.field('room').value = generateRoomCode();
       void this.join();
@@ -271,6 +281,16 @@ export class Overlay {
       this.connecting = false; this.wanted = false; this.showError('error'); this.render(this.last);
     }
   }
+  private undoDeadline(status: StatusSnapshot | null): number {
+    if (!status?.connected || status.detached || status.protocolVersion !== 2) return 0;
+    if (countLivePeers(status.peers) > 2 && !status.amController) return 0;
+    return status.undoUntil ?? 0;
+  }
+  private async undoSeek():Promise<void>{
+    if (this.undoDeadline(this.last) <= Date.now()) return;
+    const response=await browser.runtime.sendMessage({kind:'undo-seek'}).catch(()=>null) as {ok?:boolean}|null;
+    if(!response?.ok)this.toasts?.show(t('commandUnavailable'),true);
+  }
   private async invite(): Promise<void> {
     if (!this.last?.connected || !this.activeServer) return;
     const link = `${safeInvitePage(this.options.pageUrl || location.href)}#syncwatch=${encodeURIComponent(this.last.room)}&s=${encodeURIComponent(this.activeServer)}`;
@@ -288,6 +308,7 @@ export class Overlay {
   private render(status: StatusSnapshot | null): void {
     if (!this.shadow) return;
     const wasConnected = this.last?.connected;
+    const previous = this.last;
     this.last = status;
     if (status?.connected) this.connecting = false;
     const connected = !!status?.connected;
@@ -297,6 +318,30 @@ export class Overlay {
     const title = t(state);
     if (this.$('status-title').textContent !== title) this.$('status-title').textContent = title;
     this.$('status-detail').textContent = connected ? (status?.peerPresent ? t(status.detached ? 'solo' : 'sync') : t('waiting')) : status?.error ? t(ERROR_KEYS[status.error] ?? status.error) : '';
+    this.renderPlayerHealth();
+    const wait = status?.wait;
+    const waitStatus = this.$('wait-status');
+    waitStatus.hidden = !wait;
+    const countdown = wait ? t('roomWaiting', {
+      count: wait.count,
+      seconds: Math.max(0, Math.ceil((wait.deadline - Date.now()) / 1000)),
+    }) : '';
+    if (waitStatus.textContent !== countdown) waitStatus.textContent = countdown;
+    const waitAnnouncement = this.$('wait-announcement');
+    if (wait) {
+      const waiting = t('waiting');
+      if (waitAnnouncement.textContent !== waiting) waitAnnouncement.textContent = waiting;
+    } else if (previous?.wait || !connected) {
+      const roomStatus = connected ? t(status.peerPresent ? (status.detached ? 'solo' : 'sync') : 'connected') : '';
+      if (waitAnnouncement.textContent !== roomStatus) waitAnnouncement.textContent = roomStatus;
+    }
+    const undoUntil = this.undoDeadline(status);
+    const sameRoom = previous?.room === status?.room && previous?.serverUrl === status?.serverUrl
+      && previous?.chatSessionId === status?.chatSessionId;
+    if (!sameRoom || undoUntil <= Date.now()) this.toasts?.dismissAction();
+    if (undoUntil > Date.now() && (!sameRoom || undoUntil !== this.undoDeadline(previous))) {
+      this.toasts?.show(t('seekChanged'), false, undefined, { label: t('undoSeek'), until: undoUntil, run: () => void this.undoSeek() });
+    }
     this.$('connect').hidden = connected;
     this.$('create').hidden = connected;
     this.$('disconnect').hidden = !connected && !['connecting','reconnecting'].includes(state);
@@ -313,6 +358,17 @@ export class Overlay {
     this.renderRoster();
     if (connected && !wasConnected) wakeSurface(this.$('controls'));
   }
+  private renderPlayerHealth(): void {
+    if (!this.shadow) return;
+    const health = this.videoAvailable ? this.last?.playerHealth : undefined;
+    const healthKey=health?{searching:'playerSearching',loading:'playerLoading',ready:'playerReady',buffering:'playerBuffering',autoplay:'playbackPermission',unsupported:'playerUnsupported'}[health.state]:'playerSearching';
+    const playerStatus = this.$('player-status');
+    const healthText = t(healthKey);
+    if (playerStatus.textContent !== healthText) playerStatus.textContent = healthText;
+    const capabilities = this.$('player-capabilities');
+    const capabilitiesText=health?[health.adapter,health.capabilities.seek?t('capSeek'):t('capNoSeek'),health.capabilities.rate?t('capRate'):t('capNoRate'),health.capabilities.selection?t('capSelection'):''].filter(Boolean).join(' · '):t('playerSearching');
+    if (capabilities.textContent !== capabilitiesText) capabilities.textContent = capabilitiesText;
+  }
   private renderRoster(): void {
     if (!this.shadow) return;
     const peers = this.last?.connected ? this.last.peers : [];
@@ -328,14 +384,14 @@ export class Overlay {
     if (!peers.length) { const empty = document.createElement('p'); empty.className = 'empty-people'; empty.textContent = t('noParticipants'); box.append(empty); return; }
     for (const peer of peers) {
       const control = decideRowControls(this.last!, peer.id);
-      const row = document.createElement('div'); row.className = 'participant'; row.dataset.solo = String(peer.detached);
+      const row = document.createElement('div'); row.className = 'participant'; row.dataset.solo = String(peer.detached||peer.reconnecting);
       const dot = document.createElement('span'); dot.className = 'peer-status'; dot.setAttribute('aria-hidden','true');
       const name = document.createElement('span'); name.className = 'peer-name'; name.dir = 'auto'; name.textContent = peer.name || t('participant'); name.title = peer.name || t('participant');
       row.append(dot, name);
       if (peer.isHost) { const crown = document.createElement('span'); crown.innerHTML = icon('crown','peer-crown'); crown.title = t('host'); crown.setAttribute('aria-label',t('host')); row.append(crown); }
       else if (peer.hasControl) { const role = document.createElement('span'); role.innerHTML = icon('play','peer-crown'); role.title = t('controller'); role.setAttribute('aria-label',t('controller')); row.append(role); }
       if (peer.id === this.last?.self) { const you = document.createElement('span'); you.className='peer-you'; you.textContent=t('you'); row.append(you); }
-      const mode = document.createElement('span'); mode.className='peer-mode'; mode.textContent=t(peer.detached?'solo':'sync'); row.append(mode);
+      const mode = document.createElement('span'); mode.className='peer-mode'; mode.textContent=t(peer.reconnecting?'reconnecting':peer.detached?'solo':'sync'); row.append(mode);
       if (control.showGrant || control.showRequest) {
         const button = document.createElement('button'); button.type='button'; button.className='btn peer-action'; button.dataset.peer=String(peer.id);
         button.textContent=t(control.showRequest?'request':control.grantActive?'revoke':'grant');
@@ -346,6 +402,14 @@ export class Overlay {
           if(control.showRequest) this.toasts?.show(t('requested'));
           else this.requests.delete(peer.id);
         }); row.append(button);
+      }
+      if(this.last?.amHost&&this.last.protocolVersion===2&&peer.id!==this.last.self&&!peer.reconnecting){
+        const kick=document.createElement('button');kick.type='button';kick.className='btn peer-action';kick.textContent=t('removePeer');
+        let confirmedUntil=0;
+        kick.addEventListener('click',()=>{
+          if(Date.now()>confirmedUntil){confirmedUntil=Date.now()+5000;kick.textContent=t('confirmRemove');window.setTimeout(()=>{if(kick.isConnected)kick.textContent=t('removePeer');},5000);return;}
+          kick.disabled=true;void browser.runtime.sendMessage({kind:'kick-peer',target:peer.id}).then(()=>this.refresh()).catch(()=>{kick.disabled=false;});
+        });row.append(kick);
       }
       box.append(row);
     }

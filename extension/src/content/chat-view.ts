@@ -2,6 +2,7 @@ import browser from '../shared/browser';
 import type { StatusSnapshot, ChatEntry } from '../shared/messages';
 import { CHAT_TEXT_MAX, CHAT_LOG_MAX } from '../shared/chat';
 import { t, getLanguage } from '../shared/i18n';
+import { isChatShortcut } from './chat-shortcut';
 import { wakeSurface } from './hud-layer';
 
 export function chatEntryKey(entry: ChatEntry): string {
@@ -18,8 +19,10 @@ export function mergeChatEntries(current: ChatEntry[], incoming: ChatEntry[]): C
 /** Chat owns its focus and shortcuts; message contents never enter HTML. */
 export class ChatView {
   private connected = false;
+  private chatSessionId = '';
   private fullscreen = false;
   private pending = false;
+  private draftRevision = 0;
   private hintKey = '';
   private destroyed = false;
   private composing = false;
@@ -35,7 +38,11 @@ export class ChatView {
   private log: HTMLElement;
   private sendButton: HTMLButtonElement;
 
-  constructor(private shadow: ShadowRoot, private hint: (text: string) => void) {
+  constructor(
+    private shadow: ShadowRoot,
+    private hint: (text: string) => void,
+    private onBackgroundUnavailable?: () => void,
+  ) {
     this.input = shadow.getElementById('chatinput') as HTMLInputElement;
     this.form = shadow.getElementById('chat-form') as HTMLFormElement;
     this.surface = shadow.getElementById('chat-window')!;
@@ -72,6 +79,7 @@ export class ChatView {
     }, { signal });
     this.input.addEventListener('compositionstart', () => { this.composing = true; }, { signal });
     this.input.addEventListener('compositionend', () => { this.composing = false; }, { signal });
+    this.input.addEventListener('input', () => { this.draftRevision++; }, { signal });
     // Capture before page/player document handlers, including shortcuts in fullscreen.
     window.addEventListener('keydown', this.onKeyDown, { capture: true, signal });
     for (const type of ['keyup', 'keypress']) {
@@ -100,12 +108,7 @@ export class ChatView {
       }
       return;
     }
-    if (event.key !== 'Enter' || event.repeat || event.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || !this.fullscreen || !this.connected) return;
-    // Preserve Enter in page forms, editable elements and all HUD controls.
-    if (path.some((target) => target instanceof HTMLElement && (
-      target.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON|A|SUMMARY)$/.test(target.tagName) ||
-      target.getAttribute('role') === 'textbox'
-    ))) return;
+    if (!this.fullscreen || !this.connected || !isChatShortcut(event, this.shadow)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     this.openInput();
@@ -130,39 +133,52 @@ export class ChatView {
   }
 
   private async send(): Promise<void> {
-    const text = this.input.value.trim();
-    if (!text || this.pending || !this.connected || this.composing) return;
+    const chatSessionId = this.chatSessionId;
+    const draft = this.input.value;
+    const revision = this.draftRevision;
+    const text = draft.trim();
+    if (!chatSessionId || !text || this.pending || !this.connected || this.composing) return;
+    const isCurrent = () => !this.destroyed && this.chatSessionId === chatSessionId;
     this.pending = true;
     this.sendButton.disabled = true;
     this.form.setAttribute('aria-busy', 'true');
+    this.showHint('chatSending');
     try {
-      const response = await browser.runtime.sendMessage({ kind: 'send-chat-message', text }) as { ok?: boolean; error?: string } | undefined;
-      if (this.destroyed) return;
+      const response = await browser.runtime.sendMessage({ kind: 'send-chat-message', text, chatSessionId }) as { ok?: boolean; error?: string } | undefined;
+      if (!isCurrent()) return;
       if (!response?.ok) {
+        if (!response || response.error === 'UNAUTHORIZED') this.onBackgroundUnavailable?.();
         this.showHint(response?.error ?? 'chatSendFailed');
         return;
       }
       this.showHint('');
       // Do not discard text typed while this request was in flight.
-      if (this.input.value.trim() === text) {
+      if (this.draftRevision === revision && this.input.value === draft && !this.composing) {
         this.input.value = '';
         this.finishInput();
       }
     } catch {
-      if (!this.destroyed) this.showHint('chatSendFailed');
+      if (isCurrent()) this.showHint('commandUnconfirmed');
     } finally {
-      this.pending = false;
-      this.sendButton.disabled = !this.connected;
-      this.form.removeAttribute('aria-busy');
+      if (isCurrent()) {
+        this.pending = false;
+        this.sendButton.disabled = !this.connected;
+        this.form.removeAttribute('aria-busy');
+      }
     }
   }
 
-  loadLog(): void {
+  refreshHistory(): void {
+    if (this.chatSessionId) this.loadLog(this.chatSessionId);
+  }
+
+  private loadLog(chatSessionId: string): void {
     void browser.runtime.sendMessage({ kind: 'get-chat-log' }).then((response: unknown) => {
-      if (this.destroyed) return;
-      const entries = (response as { entries?: ChatEntry[] } | undefined)?.entries;
-      if (Array.isArray(entries)) this.mergeRows(entries);
-    }).catch(() => { /* Background may be restarting. */ });
+      const log = response as { entries?: ChatEntry[]; chatSessionId?: string; error?: string } | undefined;
+      if (!log || log.error === 'UNAUTHORIZED') this.onBackgroundUnavailable?.();
+      if (this.destroyed || this.chatSessionId !== chatSessionId || log?.chatSessionId !== chatSessionId) return;
+      if (Array.isArray(log.entries)) this.mergeRows(log.entries);
+    }).catch(() => this.onBackgroundUnavailable?.());
   }
 
   onChat(entry: ChatEntry): void {
@@ -214,15 +230,36 @@ export class ChatView {
     content.dir = 'auto';
     content.textContent = entry.text;
     row.append(name, time, content);
+    if (entry.legacyUnconfirmed) {
+      const delivery = document.createElement('span');
+      delivery.className = 'chat-delivery';
+      delivery.textContent = t('commandUnconfirmed');
+      row.append(delivery);
+    }
     return row;
   }
 
   setStatus(status: StatusSnapshot | null): void {
-    this.connected = !!status?.connected;
+    const chatSessionId = status?.chatSessionId ?? '';
+    const changed = chatSessionId !== this.chatSessionId;
+    this.connected = !!chatSessionId && !!status?.connected;
+    if (changed || !this.connected) this.finishInput();
+    if (changed) {
+      this.chatSessionId = chatSessionId;
+      this.pending = false;
+      this.input.value = '';
+      this.composing = false;
+      this.form.removeAttribute('aria-busy');
+      this.showHint('');
+      this.entries = [];
+      this.rows.clear();
+      this.log.replaceChildren();
+      this.announcer.textContent = '';
+      if (chatSessionId) this.loadLog(chatSessionId);
+    }
     this.input.disabled = !this.connected;
     this.sendButton.disabled = !this.connected || this.pending;
     this.input.placeholder = t(this.connected ? 'chatPlaceholder' : 'chatDisconnected');
-    if (!this.connected) this.finishInput();
   }
 
   setFullscreen(fullscreen: boolean): void {
@@ -239,6 +276,7 @@ export class ChatView {
     this.sendButton.title = t('send');
     for (const time of this.log.querySelectorAll<HTMLTimeElement>('time')) time.textContent = new Date(time.dateTime).toLocaleTimeString(getLanguage(), { hour: '2-digit', minute: '2-digit' });
     for (const name of this.log.querySelectorAll<HTMLElement>('[data-self="true"]')) name.textContent = t('you');
+    for (const delivery of this.log.querySelectorAll('.chat-delivery')) delivery.textContent = t('commandUnconfirmed');
   }
 
   destroy(): void {
@@ -257,6 +295,7 @@ export const CHAT_STYLES = `
 .chat-row { padding: 7px 0; overflow-wrap: anywhere; }
 .chat-name { font-size: 12px; font-weight: 650; color: #fff; }
 .chat-row time { font-size: 10px; color: rgba(255,255,255,.6); margin-inline-start: 8px; }
+.chat-delivery { font-size: 10px; color: rgba(255,255,255,.75); }
 .chat-row p { margin: 3px 0 0; color: rgba(255,255,255,.9); font-size: 13px; line-height: 1.45; white-space: pre-wrap; }
 #chat-form { display: flex; gap: 6px; margin-top: 10px; }
 #chatinput { flex: 1; min-width: 0; }

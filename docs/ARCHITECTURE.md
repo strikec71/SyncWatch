@@ -47,10 +47,14 @@ Each room is isolated by its case-sensitive code and supports up to ten joined p
 
 `shared/locales/*.json` contains the 19 catalogs; `shared/i18n.ts` selects strings. `scripts/localize.mjs` validates keys/placeholders and generates `_locales` metadata and supplementary copy. English is the initial UI language; Arabic uses RTL.
 
-The extension version is 0.12.2. The Worker's `/version` and Firefox `/updates.json` metadata track the separately published distribution state and must not be advanced merely because a development ZIP was built. See [publishing](PUBLISHING.md).
+The latest public extension is 0.12.2; current local beta source is 0.12.3-beta.2 (numeric manifests 0.12.3). The Worker's `/version` and Firefox `/updates.json` metadata track the separately published distribution state and must not be advanced merely because a development ZIP was built. See [publishing](PUBLISHING.md).
 
 ## Reload recovery and initial room alignment (0.12.2)
 
 Video-presence delivery does not retain failed notifications, and a new top document resets its delivery cache. Visible top frames periodically query availability to recover missed iframe notifications after reload. Related blank player frames are eligible for injection; Chrome additionally uses origin fallback for related blob/data frames.
 
 Explicit connection grants one initial directed host-page alignment for up to sixty seconds. Only the current host's snapshot addressed to our connection ID may establish the initial destination on another public HTTPS site. The existing URL filters remain in force; the viewing origin is pinned afterward. Navigation checks connection epochs and does not apply player selections to a document that is still being replaced.
+
+## Unreleased reliability additions
+
+Negotiated v2 adds room-incarnation/media-generation ordering, acknowledged idempotent commands, short-lived participant recovery, bounded readiness coordination, host removal and one-level seek undo. The original v1 relay path remains compatible. See [behavior, privacy boundaries and verification limits](ROOM_RELIABILITY.md). The relay portion was deployed on 29 November 2026 at the unchanged official endpoint; extension changes remain unreleased.

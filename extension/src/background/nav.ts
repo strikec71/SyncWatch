@@ -14,8 +14,12 @@
 import browser from '../shared/browser';
 import { normalizeNavigationUrl } from '../shared/security';
 import type { NavMessage } from '../shared/protocol';
+import { countLivePeers } from '../shared/protocol';
+import type { PlayerSnapshot, VideoReadyMsg } from '../shared/messages';
+import { parseHealth } from '../shared/playback-health';
 import {
   type Session,
+  type NavigationTransition,
   sendWire,
   amHost,
   amController,
@@ -23,9 +27,10 @@ import {
   noteActivity,
   EXPECTED_NAV_TTL_MS,
 } from './state';
-import { requestGateResync, sendToActiveFrame } from './sync';
-import { resetTabFrames } from './presence';
+import { pickSnapshotFrame, requestGateResync, requestReadySnapshot } from './sync';
+import { framesWithVideo, resetTabFrames } from './presence';
 import { notifyEvent } from './roster';
+import { updatePlayerHealth } from './diagnostics';
 
 // Окно разбора перекрёстных навигаций: если МЫ сами отправили NAV не дольше этого назад,
 // а тут прилетает встречный — это гонка, решаем по host-приоритету (не по времени).
@@ -43,6 +48,26 @@ function suspendNavigation(s: Session): void {
   s.pageUrl = '';
   s.expectedNav = null;
   s.expectedSig = null;
+  s.navTransition = undefined;
+  s.navSource = undefined;
+}
+
+/** Pause an in-flight transition while Solo or disconnected, and allow the next NAV to retry it. */
+export function interruptNavigation(s: Session): void {
+  const transition = s.navTransition;
+  if (transition?.kind === 'player') {
+    transition.failed = true;
+    transition.cancelled = true;
+    void browser.tabs.sendMessage(s.tabId, { kind: 'media-cancel' }, { frameId: transition.frameId }).catch(() => {});
+  }
+}
+
+function watchNavigation(s: Session, transition: NavigationTransition): void {
+  setTimeout(() => {
+    if (s.navTransition !== transition || transition.failed || s.detached || !s.connected) return;
+    transition.failed = true;
+    notifyEvent(s, 'syncNavigationPaused');
+  }, EXPECTED_NAV_TTL_MS);
 }
 function approvedPage(s: Session, raw: unknown): string | null {
   const page = normalizeSyncUrl(raw);
@@ -121,10 +146,85 @@ function liveExpected(s: Session, now: number): string | null {
   return s.expectedNav && now - s.expectedNavAt < EXPECTED_NAV_TTL_MS ? s.expectedNav : null;
 }
 
+function confirmReadySource(s: Session, frameId: number, token: string, documentToken: string): void {
+  if (s.navTransition?.kind === 'page') s.expectedNav = null;
+  const source = { frameId, token, documentToken, epoch: s.serverEpoch, generation: s.generation };
+  s.navSource = source;
+  s.navTransition = undefined;
+  s.frameId = frameId;
+  s.lastSync = null;
+  if (s.wait && s.wait.deadline > Date.now()) {
+    void browser.tabs.sendMessage(s.tabId, {
+      kind: 'room-hold', active: true, paused: s.wait.paused, sourceToken: token,
+    }, { frameId }).catch(() => {});
+  }
+  if (s.protocolVersion === 2) {
+    void browser.tabs.sendMessage(s.tabId, { kind: 'player-health', health: s.health }, { frameId })
+      .then(raw => {
+        const health = parseHealth(raw);
+        if (health && s.navSource === source && s.connected && s.serverEpoch === source.epoch &&
+            s.generation === source.generation && s.navSource.token === token) updatePlayerHealth(s, health, frameId);
+      }).catch(() => {});
+  }
+  requestReadySnapshot(s, true);
+}
+
+/** The top-frame report precedes this probe, so the responding player belongs to the target document. */
+async function probePagePlayer(s: Session): Promise<void> {
+  const transition = s.navTransition;
+  if (transition?.kind !== 'page' || s.detached || !transition.documentConfirmed || transition.probing) return;
+  transition.probing = true;
+  const frameId = pickSnapshotFrame(s.frameId, framesWithVideo(s.tabId));
+  const epoch = s.connectEpoch;
+  const generation = s.generation;
+  try {
+    const snapshot = await browser.tabs.sendMessage(s.tabId, { kind: 'get-snapshot' }, { frameId }) as PlayerSnapshot | undefined;
+    if (s.connected && !s.detached && s.connectEpoch === epoch && s.generation === generation && s.navTransition === transition &&
+        snapshot?.ready && snapshot.sourceToken && snapshot.documentToken) {
+      s.mediaSig = snapshot.mediaSig ?? '';
+      s.mediaSigFrame = snapshot.mediaSig ? frameId : undefined;
+      confirmReadySource(s, frameId, snapshot.sourceToken, snapshot.documentToken);
+    }
+  } catch {
+    // The new player may still be loading. Its readiness or the next page report will retry.
+  } finally {
+    transition.probing = false;
+  }
+}
+
+export function onNavigationVideoReady(s: Session, msg: VideoReadyMsg, frameId: number): void {
+  const transition = s.navTransition;
+  if (transition?.kind === 'page') { void probePagePlayer(s); return; }
+  if (transition?.kind !== 'player' || transition.cancelled || s.detached || transition.frameId !== frameId ||
+      transition.id !== msg.navigationId || !msg.sourceToken || !msg.documentToken ||
+      (s.protocolVersion === 2 && (msg.mediaEpoch !== s.serverEpoch || msg.mediaGeneration !== s.generation))) return;
+  s.mediaSig = transition.sig;
+  s.expectedSig = null;
+  noteActivity(s);
+  confirmReadySource(s, frameId, msg.sourceToken, msg.documentToken);
+}
+
 /** Верхний фрейм отрепортил URL вкладки → решаем и (если нужно) транслируем/выравниваем. */
-export function onNavReport(s: Session, rawUrl: string): void {
+export function onNavReport(s: Session, rawUrl: string, documentToken?: string): void {
   const url = approvedPage(s, rawUrl);
+  const transition = s.navTransition;
+  if (transition?.kind === 'page') {
+    if (s.expectedNav !== transition.url || url !== transition.url || !documentToken ||
+        documentToken === transition.previousDocument) return;
+    transition.documentConfirmed = true;
+    transition.failed = false;
+    s.pageDocument = documentToken;
+    s.pageUrl = transition.url;
+    if (s.navFromName) {
+      notifyEvent(s, `Перешли на страницу комнаты вслед за ${s.navFromName}`);
+      s.navFromName = '';
+    }
+    noteActivity(s);
+    void probePagePlayer(s);
+    return;
+  }
   if (url === null) { suspendNavigation(s); return; }
+  s.pageDocument = documentToken;
   s.navSuspended = false;
   const now = Date.now();
   const decision = onNavReportDecision({
@@ -178,8 +278,10 @@ export function onNavReport(s: Session, rawUrl: string): void {
 // поля/окно (lastSigSentAt), чтобы смена страницы и смена серии не глушили друг друга.
 
 /** Фрейм плеера отрепортил текущий выбор серии/сезона/озвучки → решаем и транслируем. */
-export function onMediaSig(s: Session, sig: string): void {
+export function onMediaSig(s: Session, sig: string, frameId = s.frameId): void {
   if (s.navSuspended || !s.approvedOrigin) return;
+  if (s.navTransition) return;
+  s.mediaSigFrame = frameId;
   const now = Date.now();
   const expected = s.expectedSig && now - s.expectedSigAt < EXPECTED_NAV_TTL_MS ? s.expectedSig : null;
   const decision = onNavReportDecision({
@@ -215,18 +317,18 @@ export function onMediaSig(s: Session, sig: string): void {
   }
 }
 
-/** Входящий player-NAV: применяем выбор партнёра, драйвя родной UI плеера через адаптер.
- *  Плеер сменит источник НА МЕСТЕ (без перезагрузки вкладки) → новый video-ready добьёт
- *  позицию (resync Фазы 1). expectedSig — луп-гард (свой репорт подтвердит, не транслируем;
- *  STATE до готовности дропаем). */
-function applyRemoteMediaNav(s: Session, msg: NavMessage): void {
+/** Select in the site's player, then wait for a matching ready source before syncing. */
+async function applyRemoteMediaNav(s: Session, msg: NavMessage): Promise<void> {
   if (s.navSuspended || !s.approvedOrigin) return;
   if (msg.sig === undefined) return;
   const sig = msg.sig;
+  const transition = s.navTransition;
+  if (transition?.kind === 'player' && transition.sig === sig &&
+      transition.generation === s.generation && !transition.failed) return;
   noteActivity(s);
   const decision = onIncomingNavDecision({
     url: sig,
-    baseline: s.mediaSig,
+    baseline: s.navTransition?.kind === 'player' ? '' : s.mediaSig,
     detached: s.detached,
     amHost: amHost(s),
     fromHost: msg.from != null && s.roster.get(msg.from)?.isHost === true,
@@ -240,11 +342,33 @@ function applyRemoteMediaNav(s: Session, msg: NavMessage): void {
     leftWindowMs: EXPECTED_NAV_TTL_MS,
   });
   if (decision === 'ignore') return;
+  const frameId = s.mediaSigFrame ?? pickSnapshotFrame(s.frameId, framesWithVideo(s.tabId));
+  const id = crypto.randomUUID();
+  const generation = s.generation;
+  const next = { kind: 'player' as const, sig, id, frameId, generation };
+  s.navTransition = next;
+  watchNavigation(s, next);
+  s.navSource = undefined;
   s.expectedSig = sig;
   s.expectedSigAt = Date.now();
-  s.mediaSig = sig;
+  const epoch = s.connectEpoch;
+  try {
+    const tab = await browser.tabs.get(s.tabId);
+    if (s.connectEpoch !== epoch || s.generation !== generation || s.navTransition !== next ||
+        !s.connected || s.intentionalClose || s.detached) return;
+    if (!approvedPage(s, tab.url)) {
+      suspendNavigation(s);
+      return;
+    }
+  } catch {
+    onMediaApplyFailed(s, null, id, frameId);
+    return;
+  }
   notifyEvent(s, `${peerName(s, msg.from)} переключил(а) серию/озвучку — синхронизируем`);
-  sendToActiveFrame(s, { kind: 'media-apply', sig });
+  void browser.tabs.sendMessage(s.tabId, {
+    kind: 'media-apply', sig, navigationId: id, epoch: s.serverEpoch, generation: s.generation,
+  }, { frameId })
+    .catch(() => onMediaApplyFailed(s, null, id, frameId));
 }
 
 /** Решение по сигналу «применить выбор партнёра не удалось» (чистое, тестируемое).
@@ -258,12 +382,16 @@ export function onApplyFailedDecision(p: {
   return p.expected != null && p.now - p.expectedAt < p.ttl ? 'adopt' : 'ignore';
 }
 
-/** Content-скрипт не смог применить выбор партнёра (у нас нет такой озвучки/серии) — наборы
- *  озвучек в балансерах реально различаются. Молчаливое расхождение допустимо by design:
- *  НЕ откатываем комнату, НЕ шлём NAV. Но снимаем луп-гард (STATE/BEAT перестают дропаться —
- *  чинит «висящий expectedSig») и чиним baseline на ПРАВДУ (наш реальный выбор), чтобы хост
- *  потом не пушнул новичку несуществующий у себя sig. */
-export function onMediaApplyFailed(s: Session, actualSig: string | null): void {
+/** A failed selection can be retried. Playback remains gated until a source is confirmed. */
+export function onMediaApplyFailed(s: Session, actualSig: string | null, navigationId?: string, frameId?: number): void {
+  if (s.navTransition?.kind === 'player') {
+    if (s.navTransition.id !== navigationId || s.navTransition.frameId !== frameId) return;
+    s.navTransition.failed = true;
+    if (actualSig) s.mediaSig = actualSig;
+    notifyEvent(s, 'syncNavigationPaused');
+    return;
+  }
+  if (navigationId !== undefined) return;
   const decision = onApplyFailedDecision({
     expected: s.expectedSig,
     expectedAt: s.expectedSigAt,
@@ -282,21 +410,12 @@ export function onMediaApplyFailed(s: Session, actualSig: string | null): void {
  *  Async: перед reload сверяем РЕАЛЬНЫЙ URL вкладки (Fix 1) — если уже на нём, только baseline
  *  без перезагрузки (иначе гибнет островок у новичка, стоящего на нужной странице). */
 export async function applyRemoteNav(s: Session, msg: NavMessage): Promise<void> {
-  if (s.navSuspended || !s.approvedOrigin) return;
-  const epoch = s.connectEpoch;
-  let actual: string | null;
-  try { actual = approvedPage(s, (await browser.tabs.get(s.tabId)).url); }
-  catch { return; }
-  if (s.connectEpoch !== epoch || !s.connected || s.intentionalClose) return;
-  // Page and player snapshots arrive back-to-back. While the page is changing,
-  // an async tabs.get may still return its old origin. Wait for the new document's
-  // ready/resync instead of suspending the session or applying old-frame selections.
-  if (msg.scope === 'player' && liveExpected(s, Date.now()) !== null) return;
-  if (!actual) {
-    if (liveExpected(s, Date.now()) !== null) return;
-    suspendNavigation(s); return;
+  if (s.navSuspended || !s.approvedOrigin || s.detached) return;
+  if (msg.scope === 'player') {
+    // The fresh page snapshot will carry the selection for the new document.
+    if (s.navTransition?.kind !== 'page') await applyRemoteMediaNav(s, msg);
+    return;
   }
-  if (msg.scope === 'player') { applyRemoteMediaNav(s, msg); return; }
   if (msg.url === undefined) return;
   const initialHostPage = !s.detached && !amHost(s) && s.initialRoomNavUntil > Date.now() &&
     msg.to === s.myConnId && msg.from != null && s.roster.get(msg.from)?.isHost === true;
@@ -310,7 +429,10 @@ export async function applyRemoteNav(s: Session, msg: NavMessage): Promise<void>
   const now = Date.now();
   const decision = onIncomingNavDecision({
     url,
-    baseline: s.pageUrl,
+    baseline: s.navTransition?.kind === 'page'
+      ? (!s.navTransition.failed && (s.navTransition.generation === s.generation || s.expectedNav === s.navTransition.url)
+        ? s.navTransition.url : '')
+      : s.pageUrl,
     detached: s.detached,
     amHost: amHost(s),
     fromHost: msg.from != null && s.roster.get(msg.from)?.isHost === true,
@@ -323,12 +445,33 @@ export async function applyRemoteNav(s: Session, msg: NavMessage): Promise<void>
     leftWindowMs: EXPECTED_NAV_TTL_MS,
   });
   if (decision === 'ignore') {
-    if (initialHostPage && actual === url) s.initialRoomNavUntil = 0;
+    if (initialHostPage && s.pageUrl === url) s.initialRoomNavUntil = 0;
     return;
   }
 
-  // The browser supplied the current page above; an exact match needs no reload.
-  if (actual === url) { s.pageUrl = url; s.initialRoomNavUntil = 0; return; }
+  const priorTransition = s.navTransition;
+  const generation = s.generation;
+  const transition = {
+    kind: 'page' as const, url, generation, previousDocument: s.pageDocument, documentConfirmed: false, failed: false,
+  };
+  const epoch = s.connectEpoch;
+  s.navTransition = transition; // Close the gate before asking the browser for the tab.
+  watchNavigation(s, transition);
+  let actual: string | null;
+  try { actual = approvedPage(s, (await browser.tabs.get(s.tabId)).url); }
+  catch { transition.failed = true; return; }
+  if (s.connectEpoch !== epoch || s.generation !== generation || s.navTransition !== transition ||
+      !s.connected || s.intentionalClose || s.detached) return;
+  if (!actual && priorTransition?.kind !== 'page') { suspendNavigation(s); return; }
+
+  // If the tab is already there, request a replacement for the state dropped during the check.
+  if (actual === url && priorTransition?.kind !== 'page') {
+    s.pageUrl = url;
+    s.initialRoomNavUntil = 0;
+    s.navTransition = priorTransition;
+    if (!priorTransition) requestReadySnapshot(s, true);
+    return;
+  }
 
   s.expectedNav = url;
   s.expectedNavAt = Date.now();
@@ -336,6 +479,10 @@ export async function applyRemoteNav(s: Session, msg: NavMessage): Promise<void>
   s.navFromName = peerName(s, msg.from); // имя для тоста ПОСЛЕ reload (confirm-expected)
   s.frameId = 0;          // активный плеерный фрейм протух — новый документ переустановит
   s.lastSync = null;      // анти-эхо старого документа сбрасываем
+  s.navSource = undefined;
+  s.mediaSig = '';
+  s.mediaSigFrame = undefined;
+  s.expectedSig = null;
   resetTabFrames(s.tabId); // presence старого документа больше не действует
   notifyEvent(s, `${peerName(s, msg.from)} переключил(а) страницу — переходим…`);
   const previousOrigin = s.approvedOrigin;
@@ -346,15 +493,17 @@ export async function applyRemoteNav(s: Session, msg: NavMessage): Promise<void>
   try {
     await browser.tabs.update(s.tabId, { url });
   } catch {
-    if (s.connectEpoch !== epoch) return;
+    if (s.connectEpoch !== epoch || s.navTransition !== transition) return;
     if (initialHostPage) s.approvedOrigin = previousOrigin;
-    s.pageUrl = actual; s.expectedNav = null; s.navFromName = '';
+    transition.failed = true;
+    s.pageUrl = actual ?? ''; s.navFromName = '';
+    notifyEvent(s, 'syncNavigationPaused');
   }
 }
 
 /** Клиентский гейт трансляции NAV — зеркалит серверный canNavigate (roomLogic.ts): без
  *  safety-исключения паузы. ≤2 → любой; ≥3 → только host/controller. */
 function canNavigate(s: Session): boolean {
-  if (s.roster.size <= 2) return true;
+  if (countLivePeers(s.roster.values()) <= 2) return true;
   return amHost(s) || amController(s);
 }

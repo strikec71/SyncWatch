@@ -1,3 +1,4 @@
+import { emptyHealth, type PlayerHealth } from '../shared/playback-health';
 // Ядро состояния хаба: РЕЕСТР сессий по вкладкам, константы и чистые селекторы.
 // Синхрон — принадлежность ВКЛАДКИ: каждая видео-вкладка держит свою `Session` (свой WS,
 // комнату, roster, активный фрейм). Реестр `sessions: Map<tabId, Session>` заменил бывший
@@ -5,7 +6,7 @@
 // Roster-based (Фаза A): карта всех участников + per-peer блоки для баннера.
 // Ни от кого не зависит (только типы) — все остальные модули импортируют отсюда.
 
-import type { RosterPeer, ClientMessage } from '../shared/protocol';
+import type { AckMessage, RosterPeer, ClientMessage } from '../shared/protocol';
 import type { ChatEntry, ConnectionState } from '../shared/messages';
 
 export const KEEPALIVE_ALARM = 'syncwatch-keepalive';
@@ -32,11 +33,12 @@ export const WATCHDOG_SILENCE_MS = 45000;
 // idle-закрытия — АВТОМАТический по первой активности просмотра (idleClosed, см. shouldAutoResume).
 export const IDLE_DISCONNECT_MS = 6 * 60 * 60 * 1000; // 6 часов
 
-// Синхрон идентичности контента (Фаза 2/3): пока мы навигируем по NAV партнёра, входящий
-// STATE адресован СТАРОМУ документу — дропаем его столько после старта навигации. Свежий
-// STATE приедет уже после готовности нового плеера (video-ready → resync Фазы 1). TTL
-// одновременно защищает от «залипшего» expectedNav, если tabs.update не сработал.
+// Expire navigation echo suppression independently of playback readiness.
 export const EXPECTED_NAV_TTL_MS = 20000;
+
+export type NavigationTransition =
+  | { kind: 'page'; url: string; generation: number; previousDocument?: string; documentConfirmed: boolean; probing?: boolean; failed?: boolean }
+  | { kind: 'player'; sig: string; id: string; frameId: number; generation: number; failed?: boolean; cancelled?: boolean };
 
 /** Блокирующее состояние одного участника — вход для центрального баннера (Фаза 7). */
 export interface PeerBlock {
@@ -53,6 +55,20 @@ export function emptyBlock(): PeerBlock {
 export interface Session {
   /** Вкладка-владелец сессии (ключ реестра, фиксируется при connect). */
   tabId: number;
+  protocolVersion: number;
+  negotiationQueue: ClientMessage[];
+  serverEpoch: string;
+  generation: number;
+  lastSequence: number;
+  resumeToken: string;
+  resumeRoom: string;
+  pendingCommands: Map<string, PendingCommand>;
+  diagnostics: Array<{at:number;type:string;result:string}>;
+  health: PlayerHealth;
+  lastReady?: { socket: WebSocket; epoch: string; generation: number; ready: boolean };
+  undoUntil: number;
+  undoServerUntil:number;
+  wait?: {reason:string;deadline:number;count:number;paused:boolean};
   ws: WebSocket | null;
   connected: boolean;
   connectionState: ConnectionState;
@@ -111,6 +127,10 @@ export interface Session {
   /** URL, на который мы СЕЙЧАС навигируемся по NAV партнёра (луп-гард): свой ре-репорт с
    *  этим url подтверждаем, не транслируем; входящий STATE дропаем до готовности. null = не навигируемся. */
   expectedNav: string | null;
+  navTransition?: NavigationTransition;
+  navSource?: { frameId: number; token: string; documentToken: string; epoch: string; generation: number };
+  pageDocument?: string;
+  mediaSigFrame?: number;
   expectedNavAt: number; // Date.now() старта навигации — TTL против залипания (EXPECTED_NAV_TTL_MS)
   /** Когда мы в последний раз САМИ отправили NAV — окно разбора перекрёстных навигаций. */
   lastNavSentAt: number;
@@ -133,6 +153,7 @@ export interface Session {
   /** Лог чата (Фаза 0.7.0): последние CHAT_LOG_MAX записей. Живёт в сессии, поэтому
    *  переживает ремаунт островка и перезагрузку вкладки; teardownSocket его НЕ чистит
    *  (реконнект сохраняет), а ручной disconnect уничтожает Session → лог обнуляется сам. */
+  chatSessionId: string;
   chatLog: ChatEntry[];
   /** Метка последнего ОТПРАВЛЕННОГО нами сообщения — антиспам-кулдаун. */
   lastChatSentAt: number;
@@ -149,6 +170,8 @@ export function noteActivity(s: Session): void {
 export function createSession(tabId: number): Session {
   return {
     tabId,
+    protocolVersion:1,negotiationQueue:[],serverEpoch:'',generation:0,lastSequence:0,resumeToken:'',resumeRoom:'',
+    pendingCommands:new Map(),diagnostics:[],health:emptyHealth(),undoUntil:0,undoServerUntil:0,
     ws: null,
     connected: false,
     connectionState: 'disconnected',
@@ -187,6 +210,7 @@ export function createSession(tabId: number): Session {
     expectedSig: null,
     expectedSigAt: 0,
     lastSigSentAt: 0,
+    chatSessionId: '',
     chatLog: [],
     lastChatSentAt: 0,
   };
@@ -273,7 +297,7 @@ export function amController(s: Session): boolean {
 export function livePeers(s: Session): RosterPeer[] {
   const out: RosterPeer[] = [];
   for (const p of s.roster.values()) {
-    if (p.id !== s.myConnId) out.push(p);
+    if (p.id !== s.myConnId && !p.reconnecting) out.push(p);
   }
   return out;
 }
@@ -284,15 +308,72 @@ export function peerName(s: Session, id: number | undefined): string {
   return s.roster.get(id)?.name || '';
 }
 
-/** Низкоуровневая отправка в WS сессии. Гейтит ws/connected, гасит исключения.
+/** Низкоуровневая отправка в WS сессии. До принятия комнаты пропускает JOIN и копит команды.
  *  Живёт здесь (а не в connection.ts), чтобы sync.ts мог слать без цикла импортов. */
-export function sendWire(s: Session, msg: ClientMessage): boolean {
+export function sendWire(s: Session, msg: ClientMessage, onReceipt?: PendingCommand['onReceipt']): boolean {
   const ws = s.ws;
-  if (!ws || !s.connected) return false;
+  if (!ws) return false;
+  if (!s.connected && msg.type !== 'JOIN') {
+    if (onReceipt || s.protocolVersion !== 0 || msg.type === 'PING' || msg.type === 'LEAVE') return false;
+    s.negotiationQueue.push(msg);
+    if (s.negotiationQueue.length > 16) s.negotiationQueue.shift();
+    return true;
+  }
   try {
-    ws.send(JSON.stringify(msg));
+    const command=['STATE','NAV','CONTROL','MODE','KICK','UNDO','READY','CHAT','REQUEST_CONTROL'].includes(msg.type);
+    const wire=s.protocolVersion===2&&msg.type!=='JOIN'?{...msg,epoch:s.serverEpoch,generation:s.generation,...(command?{commandId:crypto.randomUUID()}: {})}:msg;
+    const data=JSON.stringify(wire);
+    ws.send(data);
+    // The relay clears readiness when either playback blocker becomes active.
+    if (s.lastReady?.ready && ((msg.type === 'BUFFER' && msg.buffering) || (msg.type === 'AD' && msg.ad))) {
+      s.lastReady = undefined;
+    }
+    const id=(wire as {commandId?:string}).commandId;
+    if (id) {
+      s.pendingCommands.set(id, { data, sentAt: Date.now(), attempts: 1, type: msg.type, onReceipt });
+      if (s.pendingCommands.size > 64) settleCommand(s, s.pendingCommands.keys().next().value!);
+    }
+    recordDiagnostic(s,msg.type,'sent');
     return true;
   } catch {
     return false; // сокет умер — close-обработчик подчистит
   }
+}
+
+export function sendReady(s: Session, ready: boolean): void {
+  const socket = s.ws;
+  if (!socket || !s.connected || s.protocolVersion !== 2) return;
+  const epoch = s.serverEpoch;
+  const generation = s.generation;
+  const previous = s.lastReady;
+  if (previous?.socket === socket && previous.epoch === epoch && previous.generation === generation && previous.ready === ready) return;
+  const report = { socket, epoch, generation, ready };
+  if (sendWire(s, { type: 'READY', ready }, receipt => {
+    if (s.lastReady === report && (!receipt || receipt.status === 'rejected')) s.lastReady = undefined;
+  })) s.lastReady = report;
+}
+
+interface PendingCommand {
+  data: string;
+  sentAt: number;
+  attempts: number;
+  type: string;
+  onReceipt?: (receipt?: AckMessage) => void;
+}
+
+export function settleCommand(s: Session, id: string, receipt?: AckMessage): PendingCommand | undefined {
+  const command = s.pendingCommands.get(id);
+  s.pendingCommands.delete(id);
+  command?.onReceipt?.(receipt);
+  return command;
+}
+
+export function clearPendingCommands(s: Session): void {
+  for (const id of s.pendingCommands.keys()) settleCommand(s, id);
+}
+
+/** Bounded allowlist-only trace. Callers supply fixed type/result constants, never payloads. */
+export function recordDiagnostic(s:Session,type:string,result:string):void {
+  if (type === 'BEAT' || type === 'PING') return;
+  s.diagnostics.push({at:Date.now(),type,result});if(s.diagnostics.length>60)s.diagnostics.shift();
 }

@@ -1,4 +1,4 @@
-name: Release SyncWatch
+name: Prepare SyncWatch release
 on:
   push:
     tags: ['v[0-9]*']
@@ -12,90 +12,69 @@ jobs:
   verify:
     uses: ./.github/workflows/verify.yml
   prepare:
-    needs: [verify, deploy-server]
+    needs: verify
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: extension/package-lock.json
-      - run: npm ci
-        working-directory: extension
-      - name: Build store package with the verified default server
-        run: |
-          test -n "$SYNCWATCH_SERVER_URL"
-          npm run package
-        working-directory: extension
-        env:
-          SYNCWATCH_SERVER_URL: ${{ needs.deploy-server.outputs.server-url }}
-      - name: Create or update draft release
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Check release tag and notes
+        id: release
         shell: bash
         run: |
           set -euo pipefail
           SW_VERSION=$(node -p "require('./extension/package.json').version")
-          SW_TAG="v${SW_VERSION}"
-          test "$(git rev-parse "${SW_TAG}^{commit}")" = "$GITHUB_SHA"
-          if gh release view "$SW_TAG" --json isDraft --jq .isDraft > /tmp/syncwatch-release-state; then
-            test "$(cat /tmp/syncwatch-release-state)" = true
-          else
-            gh release create "$SW_TAG" --verify-tag --draft --title "SyncWatch ${SW_VERSION}" --notes-file "docs/releases/${SW_VERSION}.md"
+          if [[ "$GITHUB_REF" != "refs/tags/v${SW_VERSION}" ]]; then
+            echo "Select the v${SW_VERSION} tag to prepare this release."
+            exit 1
           fi
-          gh release upload "$SW_TAG" "extension/dist/packages/syncwatch-chrome-${SW_VERSION}.zip" extension/dist/packages/SHA256SUMS --clobber
+          test -f "docs/releases/${SW_VERSION}.md"
+          echo "version=${SW_VERSION}" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          name: extension-packages
+          path: extension/dist/packages
+      - name: Hash release packages
+        working-directory: extension/dist/packages
+        env:
+          SW_VERSION: ${{ steps.release.outputs.version }}
+        run: sha256sum "syncwatch-chrome-${SW_VERSION}.zip" "syncwatch-firefox-${SW_VERSION}.zip" > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: chrome-web-store-upload
+          name: release-packages
           path: |
-            extension/dist/packages/*.zip
+            extension/dist/packages/syncwatch-chrome-${{ steps.release.outputs.version }}.zip
+            extension/dist/packages/syncwatch-firefox-${{ steps.release.outputs.version }}.zip
             extension/dist/packages/SHA256SUMS
-  deploy-server:
-    needs: verify
-    runs-on: ubuntu-latest
-    environment: production
-    outputs:
-      server-url: ${{ steps.deploy.outputs.server_url }}
-    concurrency:
-      group: syncwatch-production-server
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: server/package-lock.json
-      - name: Confirm release tag before production deployment
-        shell: bash
-        run: |
-          SW_TAG="v$(node -p "require('./extension/package.json').version")"
-          test "$(git rev-parse "${SW_TAG}^{commit}")" = "$GITHUB_SHA"
-      - name: Check Cloudflare configuration
+          if-no-files-found: error
+          overwrite: true
+      - name: Create or update draft release
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          test -n "$CLOUDFLARE_API_TOKEN" || { echo 'Add CLOUDFLARE_API_TOKEN in repository Actions secrets'; exit 1; }
-          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo 'Add CLOUDFLARE_ACCOUNT_ID in repository Actions secrets'; exit 1; }
-      - run: npm ci
-        working-directory: server
-      - name: Deploy the verified server
-        id: deploy
-        working-directory: server
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          SW_SERVER_URL: ${{ vars.SYNCWATCH_SERVER_URL }}
+          GH_TOKEN: ${{ github.token }}
+          SW_VERSION: ${{ steps.release.outputs.version }}
         shell: bash
         run: |
           set -euo pipefail
-          npm run deploy -- --var "RELEASE_SHA:${GITHUB_SHA}" 2>&1 | tee /tmp/syncwatch-deploy.log
-          node scripts/check-deployment.mjs "${SW_SERVER_URL:-/tmp/syncwatch-deploy.log}" "$GITHUB_SHA"
+          SW_TAG="v${SW_VERSION}"
+          if SW_IS_DRAFT=$(gh release view "$SW_TAG" --json isDraft --jq .isDraft); then
+            if [[ "$SW_IS_DRAFT" != true ]]; then
+              echo "Release ${SW_TAG} is already published."
+              exit 1
+            fi
+          else
+            SW_RELEASE_FLAGS=()
+            if [[ "$SW_VERSION" == *-beta.* ]]; then
+              SW_RELEASE_FLAGS+=(--prerelease)
+            fi
+            gh release create "$SW_TAG" --verify-tag --draft "${SW_RELEASE_FLAGS[@]}" \
+              --title "SyncWatch ${SW_VERSION}" --notes-file "docs/releases/${SW_VERSION}.md"
+          fi
+          gh release upload "$SW_TAG" --clobber \
+            "extension/dist/packages/syncwatch-chrome-${SW_VERSION}.zip" \
+            "extension/dist/packages/syncwatch-firefox-${SW_VERSION}.zip" \
+            extension/dist/packages/SHA256SUMS

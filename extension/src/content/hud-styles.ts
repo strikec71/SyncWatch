@@ -36,7 +36,8 @@ button:disabled {
 }
 button:focus-visible,select:focus-visible,input:focus-visible {
   outline:2px solid #fff;
-  outline-offset:3px
+  /* Keep the ring inside the control: private-chat iframe edges clip outer outlines. */
+  outline-offset:-2px
 }
 ::selection {
   background:#fff;
@@ -85,7 +86,7 @@ button,input,select {
 }
 #hud[data-fullscreen=true] .hud-surface[data-sleeping=true] {
   opacity:0;
-  pointer-events:auto
+  pointer-events:none
 }
 .shell .hud-surface {
   padding:18px
@@ -636,6 +637,72 @@ input:disabled {
     max-height:9dvh
   }
 }
+@media(max-height:480px) {
+  #hud[data-fullscreen=true] {
+    --compact-hud-top:32px;
+    --compact-chat-bottom:48px;
+    --compact-chat-height:clamp(110px,32dvh,154px);
+    --compact-chat-top:calc(100dvh - var(--compact-chat-bottom) - var(--compact-chat-height));
+  }
+  #hud[data-fullscreen=true] #controls,
+  #hud[data-fullscreen=true] #people-window {
+    top:var(--compact-hud-top);
+    padding:10px;
+  }
+  #hud[data-fullscreen=true] #controls {
+    max-height:calc(100dvh - var(--compact-hud-top) - var(--compact-chat-bottom));
+  }
+  #hud[data-fullscreen=true] #people-window {
+    display:flex;
+    flex-direction:column;
+    max-height:calc(var(--compact-chat-top) - var(--compact-hud-top) - 8px);
+    overflow:hidden;
+  }
+  #hud[data-fullscreen=true] .participant-list {
+    max-height:none;
+    min-height:0;
+  }
+  #hud[data-fullscreen=true] #chat-window {
+    display:flex;
+    flex-direction:column;
+    bottom:var(--compact-chat-bottom);
+    height:var(--compact-chat-height);
+    max-height:none;
+    padding:10px;
+    overflow:hidden;
+  }
+  #hud[data-fullscreen=true] :is(#people-window,#chat-window) .surface-title {
+    flex:none;
+    margin-bottom:6px;
+  }
+  #hud[data-fullscreen=true] #private-chat {
+    --private-chat-height:100%;
+    flex:1;
+    min-height:0;
+  }
+}
+@media(max-width:640px) and (max-height:480px) {
+  #hud[data-fullscreen=true] #controls {
+    max-width:calc(50vw - 20px);
+  }
+  #hud[data-fullscreen=true] :is(#people-window,#chat-window) {
+    width:calc(50vw - 20px);
+  }
+}
+@media(max-width:440px) and (max-height:480px) {
+  #hud[data-fullscreen=true] #controls {
+    width:280px;
+    max-width:calc(100vw - 32px);
+    max-height:calc(33dvh - var(--compact-hud-top) - 8px);
+  }
+  #hud[data-fullscreen=true] #people-window {
+    top:33dvh;
+    max-height:calc(var(--compact-chat-top) - 33dvh - 8px);
+  }
+  #hud[data-fullscreen=true] :is(#people-window,#chat-window) {
+    width:calc(100vw - 32px);
+  }
+}
 @media(prefers-reduced-motion:reduce) {
   .hud-surface,.toast,#pause-status,.btn,.icon-button {
     transition-duration:150ms
@@ -680,4 +747,7 @@ input:disabled {
     bottom:11dvh
   }
 }
+
+.player-health{margin:5px 0;color:var(--muted,#a7afbd);font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+.diagnostic-details{font-size:12px;line-height:1.5;margin-top:8px}.diagnostic-details summary{cursor:pointer;padding:5px 0}.diagnostic-details summary:focus-visible{outline:2px solid white;outline-offset:3px}
 `;

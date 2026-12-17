@@ -34,7 +34,7 @@ try{
  let worker,workerSession;
  await until(async()=>{for(const t of (await call('Target.getTargets')).targetInfos.filter(t=>t.type==='service_worker'&&t.url.startsWith('chrome-extension://'))){const candidate=await attach(t.targetId);if((await evaluate(candidate,"globalThis.chrome?.runtime?.getManifest()?.name"))?.startsWith('SyncWatch')){worker=t;workerSession=candidate;return true;}}return false;});
  const workerUrl=new URL(worker.url),origin=workerUrl.protocol+'//'+workerUrl.host;
- const defaults=await until(()=>evaluate(workerSession,"chrome.storage.local.get('settings').then(v=>v.settings)"));assert.equal(defaults.serverUrl,'wss://syncwatch-signal.strikec71.workers.dev');assert.equal(defaults.language,'en');assert.equal(await evaluate(workerSession,"chrome.runtime.getManifest().version"),'0.12.2');console.log('PASS Fresh install ships official relay and English in version 0.12.2');
+ const defaults=await until(()=>evaluate(workerSession,"chrome.storage.local.get('settings').then(v=>v.settings)"));assert.equal(defaults.serverUrl,'wss://syncwatch-signal.strikec71.workers.dev');assert.equal(defaults.language,'en');assert.equal(await evaluate(workerSession,"chrome.runtime.getManifest().version"),'0.12.3');console.log('PASS Fresh install ships official relay and English in version 0.12.3');
  console.log('PASS Unmodified packaged extension is installed in temporary Chrome profile');
  const target=await call('Target.createTarget',{url:`http://127.0.0.1:${port}/watch`}),page=await attach(target.targetId);await call('Page.enable',{},page);
  await until(()=>evaluate(page,"!!document.getElementById('syncwatch-hud')"));assert.equal(await evaluate(page,"document.getElementById('syncwatch-hud').shadowRoot"),null);

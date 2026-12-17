@@ -15,7 +15,7 @@ const hooks={name:'automation-only-closed-shadow-access',setup(build){build.onLo
   let contents=await readFile(path,'utf8');
   contents=contents.replace("this.shadow = this.host.attachShadow({ mode: 'closed' });","this.shadow = this.host.attachShadow({ mode: 'closed' }); (globalThis as any).__hudTestShadow=this.shadow;");
   contents=contents.replace('document.body.append(host);','document.body.append(host); (globalThis as any).__chatTestShadow=shadow;');
-  contents=contents.replace('registered=true;token=candidate;', 'registered=true;(globalThis as any).__privateRole=result.role;token=candidate;');
+  contents=contents.replace('role = result.role;', 'role = result.role; (globalThis as any).__privateRole = role;');
   return {contents,loader:'ts'};
 });}};
 const bundle=async file=>(await build({entryPoints:[join(root,file)],bundle:true,write:false,format:'iife',target:'chrome110',alias:{'webextension-polyfill':join(root,'tests/browser/mock-browser.ts')},plugins:[hooks]})).outputFiles[0].text;
@@ -132,9 +132,9 @@ try{
   });await shot('iframe-private-chat');
  });
  await check('Exit fullscreen restores normal composition and narrow bounds',async()=>{await evaluate('document.exitFullscreen()');await until(()=>evaluate(`${H}.getElementById('hud').dataset.fullscreen==='false'&&document.getElementById('syncwatch-hud').style.visibility!=='hidden'`));await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});await sleep(350);const r=await evaluate(`${H}.getElementById('shell').getBoundingClientRect().toJSON()`);assert(r.x>=0&&r.right<=390&&r.bottom<=844);await shot('normal-private-390');});
- await check('Video availability gates the entire HUD and supports a later player',async()=>{
+ await check('An active room keeps its HUD when the player disappears',async()=>{
   await evaluate(`hudFixture.push({kind:'video-availability',available:false})`);
-  await until(()=>evaluate(`!document.getElementById('syncwatch-hud')`));
+  await until(()=>evaluate(`${H}?.getElementById('player-status').textContent.includes('Looking for a video')`));
   await evaluate(`hudFixture.push({kind:'video-availability',available:true})`);
   await until(()=>evaluate(`!!document.getElementById('syncwatch-hud')`));
  });

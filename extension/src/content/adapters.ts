@@ -1,3 +1,4 @@
+import type { PlayerCapabilities } from '../shared/playback-health';
 // Сайт-специфичные оверрайды детекта плеера (Фаза 3).
 // Универсальная эвристика в player.ts покрывает большинство сайтов; адаптеры нужны там,
 // где несколько <video> сбивают выбор, плеер в shadow DOM или его надо взять по селектору.
@@ -25,7 +26,7 @@ export interface SiteAdapter {
    *  чтобы он сам сменил источник. Не задан → синхрон выбора для сайта не поддержан.
    *  `onDone` (если передан) вызывается ровно раз: `true` при достижении выбора, `false` по
    *  исчерпании ретраев (такой серии/озвучки в нашем плеере нет — наборы различаются). */
-  applySelection?(sig: string, doc: Document, onDone?: (ok: boolean) => void): void;
+  applySelection?(sig: string, doc: Document, onDone?: (ok: boolean) => void, isCurrent?: () => boolean): void;
 }
 
 const YOUTUBE: SiteAdapter = {
@@ -145,11 +146,12 @@ const KODIK: SiteAdapter = {
     const sig = kodikBuildSig(sel);
     return sig ? { sig, human: kodikHuman(doc) } : null;
   },
-  applySelection: (sig, doc, onDone) => {
+  applySelection: (sig, doc, onDone, isCurrent) => {
     const want = kodikParseSig(sig);
     if (!want) { onDone?.(false); return; }
     let left = KODIK_APPLY_RETRIES;
     const step = (): void => {
+      if (isCurrent && !isCurrent()) return;
       // Порядок важен: озвучка → сезон → серия (каждое перестраивает следующий список).
       if (want.translation) driveSelect(doc, '.serial-translations-box', want.translation);
       if (want.translation) driveSelect(doc, '.movie-translations-box', want.translation);
@@ -273,11 +275,12 @@ const ALLOHA: SiteAdapter = {
     const sig = allohaBuildSig(sel);
     return sig ? { sig, human: allohaHuman(doc) } : null;
   },
-  applySelection: (sig, doc, onDone) => {
+  applySelection: (sig, doc, onDone, isCurrent) => {
     const want = allohaParseSig(sig);
     if (!want) { onDone?.(false); return; }
     let left = ALLOHA_APPLY_RETRIES;
     const step = (): void => {
+      if (isCurrent && !isCurrent()) return;
       // Порядок: озвучка → сезон → серия (каждое перестраивает следующий список). Озвучка —
       // data-id с префиксом `t`.
       if (want.translation) allohaDrive(doc, '[data-select^="translation"]', `t${want.translation}`);
@@ -313,4 +316,11 @@ export function queryVideosDeep(root: ParentNode = document): HTMLVideoElement[]
   };
   walk(root);
   return out;
+}
+
+/** Capabilities describe observable APIs; they do not promise DRM/provider compatibility. */
+export function playerCapabilities(video:HTMLVideoElement|null,adapter:SiteAdapter|null):PlayerCapabilities {
+  const live=!!video&&!Number.isFinite(video.duration);
+  return {seek:!!video&&!live&&video.seekable.length>0,rate:!!video&&!live,
+    live,adDetection:typeof adapter?.isAd==='function',selection:typeof adapter?.getSelection==='function'&&typeof adapter?.applySelection==='function'};
 }

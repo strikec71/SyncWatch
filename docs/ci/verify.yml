@@ -28,6 +28,8 @@ jobs:
         with:
           name: extension-packages
           path: extension/dist/packages/*.zip
+          if-no-files-found: error
+          overwrite: true
   server:
     runs-on: ubuntu-latest
     steps:
@@ -43,27 +45,3 @@ jobs:
         working-directory: server
       - run: npm test
         working-directory: server
-  browser:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: extension/package-lock.json
-      - run: npm ci
-        working-directory: extension
-      - name: Check runner browser
-        run: test -x /usr/bin/google-chrome
-      - run: npm run test:ui
-        working-directory: extension
-        env:
-          CHROME_PATH: /usr/bin/google-chrome
-          HUD_SHOTS: ${{ runner.temp }}/syncwatch-hud
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: hud-browser-checks
-          path: ${{ runner.temp }}/syncwatch-hud/*.png

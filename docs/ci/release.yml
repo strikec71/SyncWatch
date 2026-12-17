@@ -18,44 +18,63 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: extension/package-lock.json
-      - run: npm ci
-        working-directory: extension
-      - name: Check exact release tag
+      - name: Check release tag and notes
+        id: release
         shell: bash
         run: |
           set -euo pipefail
           SW_VERSION=$(node -p "require('./extension/package.json').version")
-          test "$(git rev-parse "v${SW_VERSION}^{commit}")" = "$GITHUB_SHA"
+          if [[ "$GITHUB_REF" != "refs/tags/v${SW_VERSION}" ]]; then
+            echo "Select the v${SW_VERSION} tag to prepare this release."
+            exit 1
+          fi
           test -f "docs/releases/${SW_VERSION}.md"
-      - run: npm run package
-        working-directory: extension
+          echo "version=${SW_VERSION}" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          name: extension-packages
+          path: extension/dist/packages
       - name: Hash release packages
         working-directory: extension/dist/packages
-        run: sha256sum syncwatch-*.zip > SHA256SUMS
+        env:
+          SW_VERSION: ${{ steps.release.outputs.version }}
+        run: sha256sum "syncwatch-chrome-${SW_VERSION}.zip" "syncwatch-firefox-${SW_VERSION}.zip" > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-packages
+          path: |
+            extension/dist/packages/syncwatch-chrome-${{ steps.release.outputs.version }}.zip
+            extension/dist/packages/syncwatch-firefox-${{ steps.release.outputs.version }}.zip
+            extension/dist/packages/SHA256SUMS
+          if-no-files-found: error
+          overwrite: true
       - name: Create or update draft release
         env:
           GH_TOKEN: ${{ github.token }}
+          SW_VERSION: ${{ steps.release.outputs.version }}
         shell: bash
         run: |
           set -euo pipefail
-          SW_VERSION=$(node -p "require('./extension/package.json').version")
           SW_TAG="v${SW_VERSION}"
-          if gh release view "$SW_TAG" --json isDraft --jq .isDraft > /tmp/syncwatch-release-state; then
-            test "$(cat /tmp/syncwatch-release-state)" = true
+          if SW_IS_DRAFT=$(gh release view "$SW_TAG" --json isDraft --jq .isDraft); then
+            if [[ "$SW_IS_DRAFT" != true ]]; then
+              echo "Release ${SW_TAG} is already published."
+              exit 1
+            fi
           else
-            gh release create "$SW_TAG" --verify-tag --draft --title "SyncWatch ${SW_VERSION}" --notes-file "docs/releases/${SW_VERSION}.md"
+            SW_RELEASE_FLAGS=()
+            if [[ "$SW_VERSION" == *-beta.* ]]; then
+              SW_RELEASE_FLAGS+=(--prerelease)
+            fi
+            gh release create "$SW_TAG" --verify-tag --draft "${SW_RELEASE_FLAGS[@]}" \
+              --title "SyncWatch ${SW_VERSION}" --notes-file "docs/releases/${SW_VERSION}.md"
           fi
-          gh release upload "$SW_TAG" "extension/dist/packages/syncwatch-chrome-${SW_VERSION}.zip" "extension/dist/packages/syncwatch-firefox-${SW_VERSION}.zip" extension/dist/packages/SHA256SUMS --clobber
-      - uses: actions/upload-artifact@v4
-        with:
-          name: store-upload-packages
-          path: |
-            extension/dist/packages/*.zip
+          gh release upload "$SW_TAG" --clobber \
+            "extension/dist/packages/syncwatch-chrome-${SW_VERSION}.zip" \
+            "extension/dist/packages/syncwatch-firefox-${SW_VERSION}.zip" \
             extension/dist/packages/SHA256SUMS

@@ -18,10 +18,11 @@ export function startNavSync(onNavigate: () => void = () => {}): void {
 
   let last = location.href;
   let lastSentAt = 0;
+  const documentToken = crypto.getRandomValues(new Uint32Array(4)).join('-');
 
   const report = (): void => {
     lastSentAt = Date.now();
-    const msg: NavReportMsg = { kind: 'nav-report', url: location.href };
+    const msg: NavReportMsg = { kind: 'nav-report', url: location.href, documentToken };
     browser.runtime.sendMessage(msg).catch(() => { /* SW перезапускается — дожмёт ре-репорт */ });
   };
 

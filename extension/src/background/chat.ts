@@ -10,24 +10,54 @@ export function canSendChat(lastSentAt: number, now: number, cooldownMs: number)
 export function appendChat(log: ChatEntry[], entry: ChatEntry, max: number): ChatEntry[] {
   return [...log, entry].slice(-max);
 }
+export function resetChatSession(s: Session, chatSessionId = ''): void {
+  s.chatSessionId = chatSessionId;
+  s.chatLog = [];
+  s.lastChatSentAt = 0;
+}
+
 function pushChat(s: Session, entry: ChatEntry): void {
   s.chatLog = appendChat(s.chatLog, entry, CHAT_LOG_MAX);
-  const msg: ChatPushMsg = { kind: 'chat', entry };
+  const msg: ChatPushMsg = { kind: 'chat', entry, chatSessionId: s.chatSessionId };
   sendToOverlays(s, msg);
 }
 
-/** A successful response means the socket accepted the message; only then echo it locally. */
-export function onSendChatMessage(s: Session, raw: unknown): { ok: boolean; error?: string } {
-  if (!s.connected) return { ok: false, error: 'chat-disconnected' };
+type ChatSendResult = { ok: true } | { ok: false; error: string };
+
+/** Echo v2 messages only after acceptance. Legacy relays have no chat receipt. */
+export function onSendChatMessage(s: Session, raw: unknown): ChatSendResult | Promise<ChatSendResult> {
+  if (!s.connected || s.protocolVersion === 0) return { ok: false, error: 'chat-disconnected' };
   if (typeof raw !== 'string' || !raw.trim()) return { ok: false, error: 'chat-empty' };
   if (raw.length > CHAT_TEXT_MAX) return { ok: false, error: 'chat-too-long' };
   const text = normalizeChatText(raw);
   const now = Date.now();
   if (!canSendChat(s.lastChatSentAt, now, CHAT_COOLDOWN_MS)) return { ok: false, error: 'chat-cooldown' };
-  if (!sendWire(s, { type: 'CHAT', text, ts: now })) return { ok: false, error: 'chat-send-failed' };
+  const message: ChatMessage = { type: 'CHAT', text, ts: now };
+  const entry: ChatEntry = { text, name: s.deviceName || 'You', self: true, ts: now };
+  const chatSessionId = s.chatSessionId;
+  if (s.protocolVersion === 2) {
+    return new Promise(resolve => {
+      if (!sendWire(s, message, receipt => {
+        if (s.chatSessionId !== chatSessionId) resolve({ ok: false, error: 'chat-disconnected' });
+        else if (!receipt) resolve({ ok: false, error: 'commandUnconfirmed' });
+        else if (receipt.status !== 'applied') {
+          resolve({ ok: false, error: receipt.code === 'RATE_LIMITED' ? 'chat-cooldown' : 'chat-send-failed' });
+        } else {
+          pushChat(s, entry);
+          resolve({ ok: true });
+        }
+      })) {
+        resolve({ ok: false, error: 'chat-send-failed' });
+        return;
+      }
+      s.lastChatSentAt = now;
+      noteActivity(s);
+    });
+  }
+  if (!sendWire(s, message)) return { ok: false, error: 'chat-send-failed' };
   s.lastChatSentAt = now;
   noteActivity(s);
-  pushChat(s, { text, name: s.deviceName || 'You', self: true, ts: now });
+  pushChat(s, { ...entry, legacyUnconfirmed: true });
   return { ok: true };
 }
 export function onRemoteChat(s: Session, msg: ChatMessage): void {

@@ -18,7 +18,7 @@ export function issuePrivateChatToken(tabId:number,parentFrameId:number,role:Rol
 }
 export function registerPrivateChat(tabId:number,frameId:number,url:string|undefined,token:string):Role|null {
   const g=grants.get(token);
-  if(!g || g.tabId!==tabId || !isPrivateChatPage(url) || frameId===g.parentFrameId || (g.frameId!==undefined && g.frameId!==frameId) || (g.frameId===undefined && g.expires<Date.now()))return null;
+  if(!g || g.tabId!==tabId || url!==browser.runtime.getURL('chat.html') || frameId===g.parentFrameId || (g.frameId!==undefined && g.frameId!==frameId) || (g.frameId===undefined && g.expires<Date.now()))return null;
   g.frameId=frameId;return g.role;
 }
 export function releasePrivateChat(tabId:number,parentFrameId:number,token:string):void {

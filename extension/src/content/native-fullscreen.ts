@@ -88,8 +88,7 @@ function hitControl(shadow: ShadowRoot, x: number, y: number): Hit | null {
   // Later surfaces paint above earlier ones; toasts are last in the shared HUD.
   const surfaces = [...shadow.querySelectorAll<HTMLElement>('.hud-surface, .toast')].reverse();
   for (const surface of surfaces) {
-    if (!containsPoint(surface, x, y)) continue;
-    if (surface.dataset.sleeping === 'true') return { surface, target: null };
+    if (surface.dataset.sleeping === 'true' || !containsPoint(surface, x, y)) continue;
     const controls = [...surface.querySelectorAll<HTMLElement>('button,input,select,textarea,a[href],label,[role="button"],[tabindex]')].reverse();
     const target = controls.find(control => !control.matches(':disabled') && containsPoint(control, x, y)) ?? null;
     return { surface, target };

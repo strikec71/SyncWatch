@@ -48,7 +48,7 @@ export function aggregateBanner(
   self: number,
 ): { state: BannerState; since: number; name: string } {
   const peers = [...roster.values()]
-    .filter((p) => p.id !== self && !p.detached)
+    .filter((p) => p.id !== self && !p.detached && !p.reconnecting)
     .sort((a, b) => a.id - b.id);
 
   let ad: RosterPeer | null = null;
@@ -151,9 +151,11 @@ export function applyRoster(s: Session, msg: RosterMessage): void {
 
   const nextMap = new Map<number, RosterPeer>(msg.peers.map((p) => [p.id, p]));
   for (const id of [...s.blocks.keys()]) {
-    if (!nextMap.has(id)) s.blocks.delete(id);
+    const peer = nextMap.get(id);
+    if (!peer || peer.reconnecting) s.blocks.delete(id);
   }
   s.roster = nextMap;
+  if(s.protocolVersion===2)s.detached=nextMap.get(msg.self)?.detached??s.detached;
 
   recomputeBanner(s);
   notifyPopup(s);
@@ -166,6 +168,7 @@ export function statusSnapshot(s: Session): StatusSnapshot {
   const others = livePeers(s);
   return {
     connected: s.connected,
+    chatSessionId: s.chatSessionId,
     connectionState: s.connectionState,
     serverUrl: s.serverUrl,
     ...(s.error ? { error: s.error } : {}),
@@ -177,6 +180,7 @@ export function statusSnapshot(s: Session): StatusSnapshot {
     amHost: amHost(s),
     amController: amController(s),
     detached: s.detached,
+    protocolVersion:s.protocolVersion,playerHealth:s.health,undoUntil:s.undoUntil,...(s.wait?{wait:s.wait}:{}),
     self: s.myConnId, // RB2: единственный источник — метка строки «вы»
   };
 }

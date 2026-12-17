@@ -9,6 +9,7 @@
 
 import browser from '../shared/browser';
 import type { VideoAvailabilityMsg } from '../shared/messages';
+import type { Session } from './state';
 
 // tabId → (frameId → есть ли <video>).
 const tabs = new Map<number, Map<number, boolean>>();
@@ -34,6 +35,20 @@ export function framesWithVideo(tabId: number): number[] {
   const out: number[] = [];
   for (const [frameId, present] of frames) if (present) out.push(frameId);
   return out;
+}
+
+/** A confirmed navigation source owns playback for its epoch and generation. */
+export function activePlayerSource(s: Session): Session['navSource'] {
+  const source = s.navSource;
+  return source && source.epoch === s.serverEpoch && source.generation === s.generation ? source : undefined;
+}
+
+export function activePlayerFrame(s: Session): number {
+  const source = activePlayerSource(s);
+  if (source) return source.frameId;
+  const frames = tabs.get(s.tabId);
+  if (frames?.get(s.frameId)) return s.frameId;
+  return framesWithVideo(s.tabId)[0] ?? s.frameId;
 }
 
 /** Фрейм сообщил своё присутствие видео. Обновляем карту и, при смене доступности

@@ -4,12 +4,14 @@
 // Запуск: `node esbuild.config.mjs` или `--watch`.
 
 import * as esbuild from 'esbuild';
-import { cp, mkdir, rm } from 'node:fs/promises';
+import { cp, mkdir, readFile, rm } from 'node:fs/promises';
 
 const watch = process.argv.includes('--watch');
 const onlyChrome = process.argv.includes('--chrome');
 const onlyFirefox = process.argv.includes('--firefox');
 const targets = onlyChrome ? ['chrome'] : onlyFirefox ? ['firefox'] : ['chrome', 'firefox'];
+const chromeManifest = JSON.parse(await readFile('manifest.json', 'utf8'));
+const versionLabel = chromeManifest.version_name ?? chromeManifest.version;
 
 async function buildTarget(target) {
   const outdir = `dist/${target}`;
@@ -29,6 +31,9 @@ async function buildTarget(target) {
       'chat-frame': 'src/content/chat-frame.ts',
     },
     bundle: true,
+    define: {
+      __SYNCWATCH_VERSION_LABEL__: JSON.stringify(versionLabel),
+    },
     format: 'iife',
     target: 'chrome110', // целевой синтаксис JS (совместим и с Firefox 121+)
     outdir,

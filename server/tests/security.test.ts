@@ -161,7 +161,7 @@ describe('deadline, capacity and idle reaping', () => {
     vi.setSystemTime(Date.now() + STALE_PEER_MS);
     await room.alarm();
     expect(joined.closed[0]).toEqual({ code: 1001, reason: 'stale' });
-    expect(storage.setAlarm).toHaveBeenCalledOnce();
+    expect(storage.setAlarm).toHaveBeenCalledTimes(2);
   });
   it('reaps expired capacity before deciding whether a new connection fits', () => {
     const { socket } = harness();

@@ -11,7 +11,7 @@ vi.mock('../src/shared/browser', () => ({ default: {
     onMessage: { addListener: (listener: typeof bridge.message) => { bridge.message = listener; } },
     onInstalled: { addListener() {} }, onStartup: { addListener() {} },
   },
-  tabs: { sendMessage: bridge.send, onRemoved: { addListener: (listener: typeof bridge.removed) => { bridge.removed = listener; } } },
+  tabs: { sendMessage: bridge.send, onUpdated: { addListener() {} }, onRemoved: { addListener: (listener: typeof bridge.removed) => { bridge.removed = listener; } } },
   alarms: { clear: async () => true, onAlarm: { addListener() {} } },
   action: { onClicked: { addListener() {} }, setBadgeText: async () => {}, setTitle: async () => {} },
   storage: { onChanged: { addListener() {} } },

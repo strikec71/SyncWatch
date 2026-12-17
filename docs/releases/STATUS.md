@@ -1,8 +1,39 @@
-# Release status — 28 November 2026
+# Release status — 8 December 2026
+
+## Stable packages prepared — 0.12.3
+
+Chrome and Firefox packages are prepared locally. The latest owner-reported public version is 0.12.2. See [0.12.3 release notes](0.12.3.md).
+
+## Previous local beta: 0.12.3-beta.2
+
+Prepared 5 December 2026 with the shared focus-outline fix for chat controls and language selection in window/fullscreen layouts. Chrome and Firefox archives and checksums are in `extension/dist/packages/`. Local only: no store submission, Worker redeployment or GitHub push. See [beta.2 notes](0.12.3-beta.2.md). The beta.1 preparation record below is historical.
+
+## Local beta: 0.12.3-beta.1
+
+Prepared for local beta testing only; not uploaded to any store or GitHub release. Numeric manifest version: 0.12.3 on both browsers; Chrome display label: 0.12.3-beta.1. Firefox beta label is in the archive filename. The latest owner-reported public release remains 0.12.2.
+
+- `extension/dist/packages/syncwatch-chrome-0.12.3-beta.1.zip` — 293,552 bytes.
+- `extension/dist/packages/syncwatch-firefox-0.12.3-beta.1.zip` — 293,623 bytes, unsigned.
+- `extension/dist/packages/SHA256SUMS-0.12.3-beta.1` — checksums.
+- TypeScript/build, archive CRC, exact equality to built files, both manifest versions, 19 locales and built-in relay were verified. Automated test suites were not run.
+
+See [beta notes and installation](0.12.3-beta.1.md).
+
+## Relay update — 29 November 2026
+
+The existing `syncwatch-signal` Worker was deployed at the owner’s request. Endpoint unchanged: `wss://syncwatch-signal.strikec71.workers.dev`.
+
+- Deployment ID: `663afdec-a638-4e94-b911-ad7622b72d32`.
+- Server TypeScript and Wrangler dry-run completed successfully.
+- Public `/version`, `/privacy?lang=en` and `/updates.json` returned HTTP 200; a temporary isolated room completed the v2 JOIN/SESSION handshake and explicit Leave (1000). Final deployment checks confirmed v1 and v2 room entry and normal client-initiated close (1000). The close response was corrected during deployment verification.
+- New extension features remain unreleased; extension source/manifests still use 0.12.2. No store upload, new package or GitHub push was performed.
+- `/version` remains 0.2.0 because signed-distribution metadata was not advanced. It is not the Worker deployment version.
+
+See [reliability behavior and limits](../ROOM_RELIABILITY.md).
 
 ## Current version: 0.12.2
 
-The owner reported publishing 0.12.2 on 28 November 2026. This is an owner-provided status; the store dashboard was not independently rechecked. Source and local Chrome/Firefox packages are 0.12.2. The official relay remains built in; these client fixes require no Worker deployment.
+The owner reported publishing 0.12.2 on 28 November 2026. This is an owner-provided status; the store dashboard was not independently rechecked. That publication checkpoint used 0.12.2; current source and local beta packages are described above. The official relay remains built in; these client fixes require no Worker deployment.
 
 TypeScript, builds and archive integrity were checked. Automated tests were not run for 0.12.2 at the owner's request; the live-site reproduction remains unverified. See [patch notes](0.12.2.md). Firefox AMO signing and installed-Firefox acceptance have not been confirmed.
 
@@ -31,4 +62,4 @@ Both archives have root-level version 0.12.1 manifests, 19 locale directories an
 
 ## Previous releases and automation
 
-[0.12.0 preparation](0.12.0.md) and older release records remain historical evidence. Active workflows were not modified or triggered; review the documented [CI limitations](../ci/README.md) before relying on automation to publish a release.
+[0.12.0 preparation](0.12.0.md) and older release records remain historical evidence. See [GitHub workflows](../ci/README.md) for draft release preparation.

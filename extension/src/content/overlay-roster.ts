@@ -1,4 +1,5 @@
 import type { StatusSnapshot } from '../shared/messages';
+import { countLivePeers } from '../shared/protocol';
 
 /** Pure permission view; server and background still enforce these rights. */
 export interface RowControls {
@@ -14,7 +15,7 @@ export interface RowControls {
 
 export function decideRowControls(snapshot: StatusSnapshot, rowId: number): RowControls {
   const peer = snapshot.peers.find((p) => p.id === rowId);
-  const size = snapshot.peers.length;
+  const size = countLivePeers(snapshot.peers);
   const isSelf = rowId === snapshot.self;
   if (!peer) {
     return {
@@ -23,8 +24,8 @@ export function decideRowControls(snapshot: StatusSnapshot, rowId: number): RowC
     };
   }
   // В комнате ≤2 контроль симметричен — тумблер/запрос не показываем.
-  const showGrant = snapshot.amHost && size >= 3 && !isSelf;
-  const showRequest = isSelf && !snapshot.amHost && size >= 3 && !peer.hasControl;
+  const showGrant = snapshot.amHost && size >= 3 && !isSelf && !peer.reconnecting;
+  const showRequest = isSelf && !snapshot.amHost && size >= 3 && !peer.hasControl && !peer.reconnecting;
   return {
     present: true,
     isSelf,

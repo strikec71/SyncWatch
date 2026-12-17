@@ -26,6 +26,11 @@ class Socket {
   close() { this.emit('close'); }
   send(raw: string) { this.sent.push(raw); }
 }
+function acceptLegacyRoom(socket: Socket): void {
+  socket.emit('message', JSON.stringify({ type: 'ROSTER', self: 1, peers: [
+    { id: 1, name: 'Device', isHost: true, hasControl: false, detached: false },
+  ] }));
+}
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal('WebSocket', Socket);
@@ -71,8 +76,12 @@ describe('connection lifecycle', () => {
     const ws = Socket.created[0];
     expect(ws.url).toBe('wss://global.example/room/ABCDE');
     ws.emit('open');
+    expect(s.connectionState).toBe('connecting');
+    await vi.advanceTimersByTimeAsync(750);
+    expect(s.connected).toBe(false);
+    acceptLegacyRoom(ws);
     expect(s.connectionState).toBe('connected');
-    expect(JSON.parse(ws.sent[0])).toEqual({ type: 'JOIN', room: 'ABCDE', name: 'Device' });
+    expect(JSON.parse(ws.sent[0])).toEqual({ type: 'JOIN', room: 'ABCDE', name: 'Device', version: 2 });
     disconnect(s);
     expect(s.connectionState).toBe('disconnected');
     expect(s.reconnectTimer).toBeNull();
@@ -95,6 +104,7 @@ describe('connection lifecycle', () => {
     await connect(s, 'FGHJK');
     const current = Socket.created[1];
     current.emit('open');
+    acceptLegacyRoom(current);
     old.emit('close');
     expect(s.connected).toBe(true);
     expect(current.url).toBe('wss://tab.example/room/FGHJK');
@@ -124,6 +134,7 @@ describe('connection lifecycle', () => {
     expect(s.error).toBeUndefined();
     expect(s.connectionState).toBe('connecting');
     Socket.created[1].emit('open');
+    acceptLegacyRoom(Socket.created[1]);
     expect(s.connected).toBe(true);
     disconnect(s);
   });

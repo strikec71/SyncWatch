@@ -5,21 +5,29 @@ const settings: any = { serverUrl:'',room:'',deviceName:'Alex',driftThreshold:2,
 let status: any = {connected:false,connectionState:'disconnected',peerPresent:false,room:'',deviceName:'Alex',peerName:'',peers:[],amHost:false,amController:false,detached:false,self:-1};
 const sent: any[] = [];
 let log: any[] = [];
+let nextChatSession = 0;
 let detectedVideo = false;
 let delayedSave: (()=>void)|null=null;
 const children=new Set<Window>();
 const privateTokens=new Map<string,'chat'|'captions'>();
 const pushToChildren=(message:any)=>children.forEach(child=>child.postMessage(message,'*'));
 const emit=(message:any)=>{ messages.forEach(listener=>listener(message,{},()=>{})); pushToChildren({channel:'syncwatch-test-push',message}); };
+const selectChatSession = (room: string, serverUrl: string) => {
+  if (!status.chatSessionId || status.room !== room || status.serverUrl !== serverUrl) {
+    status.chatSessionId = `room-${++nextChatSession}`;
+    log = [];
+  }
+};
 const fixture={
   sent,settings,
   status:()=>structuredClone(status),
-  push:emit,
+  push:(message:any)=>emit(message.kind==='chat'?{chatSessionId:status.chatSessionId,...message}:message),
   patchSettings:(patch:any)=>{Object.assign(settings,patch);storageListeners.forEach(listener=>listener({settings:{newValue:{...settings}}},'local'));pushToChildren({channel:'syncwatch-test-storage',settings:{...settings}});},
   delaySave:()=>{delayedSave=()=>{};},
   releaseSave:()=>{const release=delayedSave;delayedSave=null;release?.();},
   setStatus:(patch:any)=>{status={...status,...patch};emit({kind:'status',...status});},
   connect:()=>{
+    selectChatSession(settings.room||'AB23C',settings.serverUrl||'wss://relay.example');
     status={...status,connected:true,connectionState:'connected',serverUrl:settings.serverUrl||'wss://relay.example',room:settings.room||'AB23C',peerPresent:true,self:1,amHost:true,amController:true,peers:[{id:1,name:'Alex',isHost:true,hasControl:true,detached:false},{id:2,name:'Mina',isHost:false,hasControl:false,detached:false},{id:3,name:'Chris',isHost:false,hasControl:false,detached:true}]};
     emit({kind:'status',...status});
   },
@@ -42,19 +50,21 @@ const api={
       case 'private-chat-release':privateTokens.delete(message.token);return {ok:true};
       case 'open-settings':return {ok:true};
       case 'get-status':return structuredClone(status);
-      case 'get-chat-log':return {entries:structuredClone(log)};
+      case 'get-chat-log':return {entries:structuredClone(log),chatSessionId:status.chatSessionId};
       case 'video-presence':if(new URL(location.href).searchParams.has('detector')){detectedVideo=message.present;emit({kind:'video-availability',available:detectedVideo});}return {ok:true};
       case 'query-video':return {available:new URL(location.href).searchParams.has('detector')?detectedVideo:!new URL(location.href).searchParams.has('no-video')};
       case 'query-chat-availability':return {enabled:false};
       case 'connect':
+        selectChatSession(message.room,message.serverUrl);
         status={...status,connectionState:'connecting',room:message.room,serverUrl:message.serverUrl};emit({kind:'status',...status});
         setTimeout(()=>fixture.connect(),30);return {ok:true};
-      case 'disconnect':status={...status,connected:false,connectionState:'disconnected',peers:[],peerPresent:false};emit({kind:'status',...status});return {ok:true};
+      case 'disconnect':status={...status,chatSessionId:'',connected:false,connectionState:'disconnected',peers:[],peerPresent:false};log=[];emit({kind:'status',...status});return {ok:true};
       case 'set-mode':status.detached=message.detached;status.peers[0].detached=message.detached;emit({kind:'status',...status});return {ok:true};
       case 'hud-fullscreen':emit(message);return {ok:true};
       case 'hud-presenter':emit(message);return {ok:true,pageUrl:location.href};
       case 'send-chat-message':{
-        const entry={text:message.text,name:'Alex',self:true,ts:Date.now()};log.push(entry);emit({kind:'chat',entry});return {ok:true};
+        if (!status.connected || message.chatSessionId !== status.chatSessionId) return {ok:false,error:'chat-disconnected'};
+        const entry={text:message.text,name:'Alex',self:true,ts:Date.now()};log.push(entry);emit({kind:'chat',entry,chatSessionId:status.chatSessionId});return {ok:true};
       }
       default:return {ok:true};
     }

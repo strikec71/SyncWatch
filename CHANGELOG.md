@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.12.3 — prepared 8 December 2026
+
+- Confirm room entry before sending queued commands and keep playback aligned through buffering, media changes, and reconnects.
+- Restore accepted sessions where the relay supports recovery, preserve chat within a room, and acknowledge v2 chat sends.
+- Improve compact fullscreen layout, keyboard controls, and playback diagnostics.
+- Run both unit suites in release verification. See [release notes](docs/releases/0.12.3.md).
+
+## 0.12.3-beta.2 — local beta, 5 December 2026
+
+- Keep keyboard focus indicators inside controls to prevent clipped chat-input/send outlines and the separated language-selector ring in both window and fullscreen layouts.
+- Rebuilt Chrome/Firefox beta archives; no Worker deployment or store publication. See [beta notes](docs/releases/0.12.3-beta.2.md).
+
+## 0.12.3-beta.1 — local beta, 29 November 2026
+
+- Added sanitized, user-triggered diagnostics and player health/capability status in all 19 interface languages.
+- Added negotiated protocol v2: room sequence, media generation, command receipts and bounded duplicate suppression/retries, with v1 fallback.
+- Added initial-start/prolonged-buffer readiness coordination, bounded waits and separate playback intent so technical holds cannot override user pause.
+- Added token-based participant/host recovery, host removal with explicit confirmation and temporary undo for substantial seeks.
+- Relay deployed on 29 November 2026 to the unchanged official endpoint; local beta is 0.12.3-beta.1; public store distribution remains 0.12.2. See [implementation details and verification limits](docs/ROOM_RELIABILITY.md).
+
+
 ## Repository maintenance — 28 November 2026
 
 - Remove obsolete raw store captures, temporary generators/clipboard preview, old screenshot sets and legacy audit harness artifacts from the current tree; preserve recovery in Git history.

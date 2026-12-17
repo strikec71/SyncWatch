@@ -3,6 +3,7 @@
 // релей буфера/рекламы, гашение эха. Roster-based, адаптивный контроль (Фаза A).
 
 import browser from '../shared/browser';
+import { countLivePeers } from '../shared/protocol';
 import type {
   PlayerAction,
   StateMessage,
@@ -29,7 +30,7 @@ import {
   EXPECTED_NAV_TTL_MS,
   peerName,
 } from './state';
-import { framesWithVideo } from './presence';
+import { activePlayerFrame, activePlayerSource } from './presence';
 import {
   notifyEvent,
   notePeerPaused,
@@ -85,8 +86,8 @@ export function isSyncNavigating(p: {
 }
 
 /** Сессионная обёртка над isSyncNavigating (текущее время + общий TTL). */
-function navigating(s: Session): boolean {
-  return isSyncNavigating({
+export function navigating(s: Session): boolean {
+  return !!s.navTransition || isSyncNavigating({
     expectedNav: s.expectedNav,
     expectedNavAt: s.expectedNavAt,
     expectedSig: s.expectedSig,
@@ -142,20 +143,23 @@ export function readyResyncDecision(p: {
 
 /** Отправить сообщение content-скрипту активного (плеерного) фрейма вкладки сессии. */
 export function sendToActiveFrame(s: Session, msg: RuntimeMessage): void {
+  const source = activePlayerSource(s);
+  if ((msg.kind === 'apply' || msg.kind === 'sync-time' || msg.kind === 'room-hold') && source) {
+    msg = { ...msg, sourceToken: source.token };
+  }
   browser.tabs
-    .sendMessage(s.tabId, msg, { frameId: s.frameId })
+    .sendMessage(s.tabId, msg.kind==='apply'&&s.protocolVersion===2?{...msg,epoch:s.serverEpoch,generation:s.generation}:msg,
+      { frameId: activePlayerFrame(s) })
     .catch(() => { /* фрейм мог исчезнуть */ });
-}
-
-/** tabId сессии фиксирован; двигаем только активный плеерный фрейм внутри вкладки. */
-function markActiveFrame(s: Session, frameId: number): void {
-  s.frameId = frameId;
 }
 
 // ── Локальные события плеера → сеть ───────────────────────────────────────────
 
 export function onPlayerEvent(s: Session, msg: PlayerEventMsg, frameId: number): void {
-  markActiveFrame(s, frameId); // фрейм с реальным действием считаем активным
+  if(navigating(s))return;
+  const selected = activePlayerFrame(s);
+  const selectsFrame = msg.action === 'play' || msg.action === 'seek';
+  if (frameId !== selected && (!selectsFrame || activePlayerSource(s) || s.wait)) return;
   noteActivity(s); // локальное действие (в т.ч. пауза) сбрасывает таймер простоя
 
   // Content consumes the exact remote play/pause events. A position-only hub
@@ -168,10 +172,11 @@ export function onPlayerEvent(s: Session, msg: PlayerEventMsg, frameId: number):
     return;
   }
 
+  s.frameId = frameId;
   if (!canEmit(msg.action, {
     amController: amController(s),
     detached: s.detached,
-    size: s.roster.size,
+    size: countLivePeers(s.roster.values()),
   })) {
     // ⚠️ Критично для ≥3: действие НЕ ушло в сеть, но локальный плеер его уже выполнил —
     // наш просмотр «форкнулся» от комнаты (играем, пока все стоят / уехали по перемотке).
@@ -197,7 +202,7 @@ export function onPlayerEvent(s: Session, msg: PlayerEventMsg, frameId: number):
 }
 
 export function onBuffering(s: Session, msg: BufferingMsg, frameId: number): void {
-  markActiveFrame(s, frameId);
+  if (navigating(s) || frameId !== activePlayerFrame(s)) return;
   if (s.detached) return;
   const wire: BufferMessage = {
     type: 'BUFFER',
@@ -209,7 +214,7 @@ export function onBuffering(s: Session, msg: BufferingMsg, frameId: number): voi
 }
 
 export function onBeat(s: Session, msg: BeatMsg, frameId: number): void {
-  markActiveFrame(s, frameId);
+  if (navigating(s) || frameId !== activePlayerFrame(s)) return;
   noteActivity(s); // beat приходит ТОЛЬКО при воспроизведении → мы активно смотрим
   // BEAT шлёт ТОЛЬКО host (опорный клиент дрейфа). Не host / detached — молчим.
   if (s.detached || !amHost(s)) return;
@@ -223,7 +228,7 @@ export function onBeat(s: Session, msg: BeatMsg, frameId: number): void {
 }
 
 export function onAd(s: Session, msg: AdMsg, frameId: number): void {
-  markActiveFrame(s, frameId);
+  if (navigating(s) || frameId !== activePlayerFrame(s)) return;
   if (s.detached) return;
   const wire: AdMessage = { type: 'AD', ad: msg.ad, ts: Date.now() };
   sendWire(s, wire);
@@ -235,18 +240,20 @@ const GATE_RESYNC_THROTTLE_MS = 3000;
 // Cold-start: троттлинг resync по готовности <video> (смена качества дёргает событие часто).
 const READY_RESYNC_THROTTLE_MS = 3000;
 
-/** Cold-start (Фаза 1): фрейм доиграл <video>. Помечаем его активным (если он в
- *  presence-карте) и, если мы не-host и в синхроне, просим направленный снапшот тем же
- *  идемпотентным MODE{detached:false} → SNAPSHOT_REQ хосту → STATE в уже готовый плеер. */
+/** A ready report from the selected player can trigger a directed room snapshot. */
 export function onVideoReady(s: Session, frameId: number): void {
-  if (framesWithVideo(s.tabId).includes(frameId)) markActiveFrame(s, frameId);
+  if (navigating(s) || frameId !== activePlayerFrame(s)) return;
+  requestReadySnapshot(s);
+}
+
+export function requestReadySnapshot(s: Session, force = false): void {
   if (!readyResyncDecision({
     connected: s.connected,
     detached: s.detached,
     amHost: amHost(s),
     now: Date.now(),
     lastAt: s.lastReadyResyncAt,
-    throttleMs: READY_RESYNC_THROTTLE_MS,
+    throttleMs: force ? 0 : READY_RESYNC_THROTTLE_MS,
   })) return;
   s.lastReadyResyncAt = Date.now();
   sendWire(s, { type: 'MODE', detached: false });
@@ -270,18 +277,16 @@ export function applyRemoteState(s: Session, state: StateMessage): void {
   noteActivity(s); // партнёр действует → комната активна, простой сбрасываем даже в соло
   if (s.detached) return; // соло: смотрим независимо, чужое не применяем
   if (state.to != null && state.to !== s.myConnId) return; // чужой направленный снапшот
-  // Пока навигируемся по NAV партнёра (страница ИЛИ серия/озвучка) — этот STATE адресован
-  // СТАРОМУ документу/серии. Дропаем: свежий приедет после готовности нового плеера
-  // (video-ready → resync Фазы 1). TTL страхует от залипшего expected (Фазы 2/3).
+  // Playback waits for the destination player. The source confirmation requests a fresh snapshot.
   if (navigating(s)) return;
 
-  // Снапшот (STATE.to === myConnId, при join/un-detach) применяем тем же путём.
   s.lastSync = { action: state.action, currentTime: state.currentTime };
   sendToActiveFrame(s, {
     kind: 'apply',
     action: state.action,
     currentTime: state.currentTime,
     rate: state.rate,
+    applyRate: state.to != null,
     paused: state.paused,
   });
   notifyEvent(s, partnerActionText(s, state));
@@ -290,16 +295,21 @@ export function applyRemoteState(s: Session, state: StateMessage): void {
 
 export function onRemoteBuffer(s: Session, msg: BufferMessage): void {
   if (s.detached) return;
-  sendToActiveFrame(s, { kind: 'buffer-control', buffering: msg.buffering });
+  if (!navigating(s)) sendToActiveFrame(s, { kind: 'buffer-control', buffering: msg.buffering });
   notePeerBuffer(s, msg.from, msg.buffering);
 }
 
 export function onRemoteAd(s: Session, msg: AdMessage): void {
   if (s.detached) return;
-  sendToActiveFrame(s, { kind: 'ad-control', ad: msg.ad });
+  if (!navigating(s)) sendToActiveFrame(s, { kind: 'ad-control', ad: msg.ad });
   const who = peerName(s, msg.from);
   notifyEvent(s, msg.ad ? `${who} смотрит рекламу — ждём` : 'Реклама у партнёра закончилась');
   notePeerAd(s, msg.from, msg.ad);
+}
+
+export function clearLegacyPlaybackHold(s: Session): void {
+  sendToActiveFrame(s, { kind: 'buffer-control', buffering: false });
+  sendToActiveFrame(s, { kind: 'ad-control', ad: false });
 }
 
 export function onRemoteBeat(s: Session, msg: BeatMessage): void {
@@ -327,6 +337,10 @@ const SNAPSHOT_RETRY_MS = 1500;
  *  Неготовый снимок (ready:false) отбраковываем и один раз повторяем. */
 export async function pushSnapshot(s: Session, req: SnapshotReqMessage, attempt = 0): Promise<void> {
   if (!amHost(s)) return;
+  if (navigating(s)) {
+    if (attempt === 0) setTimeout(() => void pushSnapshot(s, req, 1), SNAPSHOT_RETRY_MS);
+    return;
+  }
   const now = Date.now();
   // Синхрон страницы (Фаза 2): перед позицией отдаём новичку АДРЕС страницы комнаты
   // направленным NAV — иначе он остался бы на дефолтной серии (URL плеера её не несёт).
@@ -345,12 +359,13 @@ export async function pushSnapshot(s: Session, req: SnapshotReqMessage, attempt 
   })) {
     sendWire(s, { type: 'NAV', scope: 'player', sig: s.mediaSig, ts: now, to: req.target });
   }
-  const frameId = pickSnapshotFrame(s.frameId, framesWithVideo(s.tabId));
+  const frameId = activePlayerFrame(s);
+  const epoch=s.connectEpoch,generation=s.generation;
   try {
     const snap = (await browser.tabs.sendMessage(
       s.tabId, { kind: 'get-snapshot' }, { frameId },
     )) as PlayerSnapshot | undefined;
-    if (!snap) return;
+    if (!snap || s.connectEpoch!==epoch || s.generation!==generation || frameId !== activePlayerFrame(s) || navigating(s)) return;
     if (snap.ready === false) {
       // Плеер новичка/хоста ещё не доиграл метаданные — не шлём мусор в 0:00.
       if (attempt === 0) setTimeout(() => void pushSnapshot(s, req, 1), SNAPSHOT_RETRY_MS);
